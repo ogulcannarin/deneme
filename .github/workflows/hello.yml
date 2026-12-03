@@ -1,0 +1,21 @@
+
+name: İlk GitHub Actions
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Merhaba
+        run: echo "GitHub Actions başarıyla çalıştı!"
+
+      - name: Tarih ve saat
+        run: date
