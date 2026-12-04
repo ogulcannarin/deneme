@@ -1,21 +1,30 @@
 
-name: İlk GitHub Actions
+name: Python Testleri
 
 on:
   push:
     branches:
       - main
+      - "feature/**"
   pull_request:
     branches:
       - main
 
 jobs:
-  hello:
+  test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Merhaba
-        run: echo "GitHub Actions başarıyla çalıştı!"
+      - name: Repository kodunu indir
+        uses: actions/checkout@v4
 
-      - name: Tarih ve saat
-        run: date
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pytest kur
+        run: python -m pip install pytest
+
+      - name: Testleri çalıştır
+        run: python -m pytest -v test_hesaplama.py
