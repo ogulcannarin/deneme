@@ -7,7 +7,6 @@ deneme 4
 
 ## Projenin Amacı
 
-Bu proje Git ve GitHub kullanımını öğrenmek için oluşturulmuştur.
-
+test için açılmıştır
 ## 
 
