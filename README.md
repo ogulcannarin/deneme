@@ -94,3 +94,37 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Library Lending API
+
+A small FastAPI backend for library book lending, persisted in SQLite.
+
+## Layout
+
+- library_service.py: domain service (LibraryService). It holds all business rules and has no web framework dependency.
+- library_api.py: FastAPI application factory create_app(db_path). It maps HTTP to service calls and service exceptions to status codes: KeyError gives 404, RuntimeError gives 409, ValueError gives 422.
+
+## Business rules
+
+- A book can be lent only while it has an available copy.
+- A member may hold at most 3 active loans.
+- A loan is due 14 days after the loan date.
+- A late return is charged a fixed fine per overdue calendar day. The default is 1.00 and it is set with the fine_per_day argument of LibraryService. Fines are rounded to cents.
+- Fines are recorded only. Loans are still allowed for members with unpaid fines.
+- A book with active loans cannot be deleted, and its copy count cannot be reduced below the number on loan (409).
+- Book search is a case-insensitive substring match on title or author.
+
+## Running
+
+Create the app with a database file path and serve it with any ASGI server:
+
+    app = create_app('library.db')
+
+The data file persists across restarts. Swagger UI is at /docs and the OpenAPI schema is at /openapi.json.
+
+## Endpoints
+
+- POST /books, GET /books (optional q query parameter for search), GET /books/{id}, PUT /books/{id}, DELETE /books/{id}
+- GET /books/{id}/loans
+- POST /members, GET /members/{id}, GET /members/{id}/loans
+- POST /loans, POST /loans/{id}/return
