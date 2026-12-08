@@ -36,3 +36,37 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_note_service.py`, the acceptance suite the task owner approved before any code was written (ts0d27eec0bbff).
+- Run: docker sandbox, `python -m unittest -v test_note_service.py`.
+- Result: 20 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_api_search_by_title | passed |
+| test_create_rejects_empty_or_spaces_title | passed |
+| test_create_returns_integer_id_and_get_returns_note | passed |
+| test_create_strips_title_and_accepts_empty_content | passed |
+| test_data_survives_new_instance | passed |
+| test_delete_removes_note_and_unknown_raises_keyerror | passed |
+| test_delete_returns_204_then_404 | passed |
+| test_get_list_and_unknown_404 | passed |
+| test_get_returns_note_and_unknown_raises_keyerror | passed |
+| test_list_notes_in_id_order | passed |
+| test_post_invalid_title_returns_422 | passed |
+| test_post_returns_201_with_id | passed |
+| test_put_updates_and_validates | passed |
+| test_search_case_insensitive_id_order | passed |
+| test_search_empty_query_returns_all | passed |
+| test_search_unicode_casefold | passed |
+| test_swagger_docs_available | passed |
+| test_title_length_limit_counts_stripped_title | passed |
+| test_update_changes_title_and_content | passed |
+| test_update_unknown_raises_keyerror | passed |
+
+Run them locally from this folder: `python -m unittest -v test_note_service.py`.

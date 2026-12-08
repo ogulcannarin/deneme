@@ -94,3 +94,51 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Notes API
+
+A small REST backend for personal notes, built with FastAPI and SQLite.
+
+## Layout
+
+- `note_service.py`: `NoteService`, which holds all business rules and SQLite persistence.
+- `note_api.py`: `create_app(db_path)`, which builds the FastAPI application.
+
+## Rules
+
+- Titles are stripped of surrounding whitespace. The stripped title must be 1 to 100 characters.
+- Content may be empty. On create it defaults to an empty string. On update it is required.
+- Search is case-insensitive over titles, using Python `str.casefold` on both the query and the title. Results are in id order. An empty query returns all notes.
+
+## HTTP mapping
+
+- `ValueError` from the service becomes 422.
+- `KeyError` from the service (unknown id) becomes 404.
+- `POST /notes` returns 201, and `DELETE /notes/{id}` returns 204.
+
+## Routes
+
+- `POST /notes`
+- `GET /notes`
+- `GET /notes/search?q=...`
+- `GET /notes/{id}`
+- `PUT /notes/{id}`
+- `DELETE /notes/{id}`
+
+Swagger UI is served at `/docs` and the OpenAPI schema at `/openapi.json`.
+
+## Usage
+
+```python
+from note_api import create_app
+
+app = create_app("/path/to/notes.db")
+```
+
+Run it with any ASGI server, for example `uvicorn main:app` after creating a module that calls `create_app`.
+
+## Dependencies
+
+- Python 3.10 or newer
+- fastapi
+- pydantic
