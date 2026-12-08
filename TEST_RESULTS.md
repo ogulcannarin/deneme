@@ -36,3 +36,33 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_sales_report.py`, the acceptance suite the task owner approved before any code was written (ts2214e4085489).
+- Run: docker sandbox, `python -m unittest -v test_sales_report.py`.
+- Result: 16 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_csv_export_header_only_when_no_regions | passed |
+| test_csv_export_region_table | passed |
+| test_csv_export_two_decimals | passed |
+| test_errors_hold_row_number_and_reason | passed |
+| test_fewer_than_three_products | passed |
+| test_header_only_gives_empty_report | passed |
+| test_invalid_date_rows_reported | passed |
+| test_missing_field_rows_reported | passed |
+| test_month_totals | passed |
+| test_negative_rows_reported | passed |
+| test_non_numeric_rows_reported | passed |
+| test_region_totals | passed |
+| test_round_half_up_after_summing | passed |
+| test_top_three_products_by_total | passed |
+| test_top_ties_alphabetical | passed |
+| test_zero_values_are_valid | passed |
+
+Run them locally from this folder: `python -m unittest -v test_sales_report.py`.

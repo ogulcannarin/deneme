@@ -94,3 +94,46 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Satış CSV Raporu
+
+Bu modül, satış kayıtlarını içeren CSV metninden özet rapor üretir. Yalnızca Python standart kütüphanesi kullanılır.
+
+## Girdi
+
+Başlık satırı zorunludur:
+
+```
+date,region,product,quantity,unit_price
+```
+
+- `date`: `YYYY-MM-DD` biçiminde takvim geçerli bir tarih.
+- `quantity` ve `unit_price`: sonlu, negatif olmayan sayılar (0 geçerlidir).
+- Başlık satırı 1. satır sayılır; hata satır numaraları fiziksel satır numarasıdır.
+
+## Kullanım
+
+```python
+from sales_report import build_report, report_to_csv
+
+report = build_report(csv_text)
+print(report.region_totals)   # bölge -> toplam (Decimal, 2 ondalık)
+print(report.month_totals)    # 'YYYY-MM' -> toplam
+print(report.top_products)    # en fazla 3 (ürün, toplam) demeti
+print(report.errors)          # (satır numarası, neden) demetleri
+
+csv_export = report_to_csv(report)  # region,total başlıklı CSV metni
+```
+
+## Hesaplama kuralları
+
+- Her satırın tutarı `quantity * unit_price` olarak tam Decimal hesabıyla bulunur.
+- Tutarlar tam olarak toplanır; yuvarlama yalnızca nihai toplamlarda, `ROUND_HALF_UP` ile 2 ondalık basamağa yapılır.
+- `top_products` toplam değerine göre azalan sıralanır; eşitlikte ürün adına göre alfabetik sıralanır.
+- Geçersiz satırlar (eksik alan, sayı olmayan veya sonsuz değer, negatif değer, geçersiz tarih) toplamlara girmez ve `errors` listesine eklenir.
+- Yalnızca başlık içeren veya boş girdi boş bir rapor döndürür.
+- Başlıkta zorunlu bir sütun eksikse `ValueError` fırlatılır.
+
+## Dışa aktarım
+
+`report_to_csv` bölge toplamlarını `region,total` başlığıyla, bölge adına göre alfabetik sırada yazar. Tutarlar her zaman 2 ondalık basamakla yazılır.
