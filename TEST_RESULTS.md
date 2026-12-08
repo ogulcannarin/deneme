@@ -36,3 +36,31 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_order_machine.py`, the acceptance suite the task owner approved before any code was written (ts4cee6b0a9ca8).
+- Run: docker sandbox, `python -m unittest -v test_order_machine.py`.
+- Result: 14 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_allowed_transitions_change_state | passed |
+| test_default_clock_records_datetime_timestamp | passed |
+| test_disallowed_transition_error_names_both_states_and_keeps_state | passed |
+| test_disallowed_transitions_raise_value_error | passed |
+| test_history_entry_has_from_to_timestamp_and_note | passed |
+| test_history_holds_only_successful_transitions | passed |
+| test_history_keeps_transition_order | passed |
+| test_history_note_is_none_when_not_given | passed |
+| test_history_records_previous_new_state_and_note | passed |
+| test_history_timestamps_come_from_clock | passed |
+| test_new_order_starts_in_created_with_empty_history | passed |
+| test_repository_lists_orders_in_given_state_in_insertion_order | passed |
+| test_repository_reflects_orders_current_state | passed |
+| test_terminal_states_reject_every_transition | passed |
+
+Run them locally from this folder: `python -m unittest -v test_order_machine.py`.

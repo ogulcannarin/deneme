@@ -94,3 +94,54 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Order State Machine
+
+A small, dependency-free Python library for managing the lifecycle of orders.
+
+## States
+
+`created`, `paid`, `shipped`, `delivered`, `cancelled`, `refunded`
+
+## Allowed transitions
+
+| From      | To                     |
+|-----------|------------------------|
+| created   | paid, cancelled        |
+| paid      | shipped, refunded      |
+| shipped   | delivered              |
+| delivered | refunded               |
+
+`cancelled` and `refunded` are terminal: no transition is possible from them.
+
+## Usage
+
+```python
+from datetime import datetime, timezone
+
+from order_machine import Order, OrderRepository
+
+repo = OrderRepository()
+order = Order("ORD-1")
+repo.add(order)
+
+order.transition("paid", note="card charged")
+order.transition("shipped")
+
+print(order.state)                  # shipped
+print(len(order.history))           # 2
+print(repo.list_by_state("shipped"))  # [<Order ...>]
+```
+
+## Behaviour
+
+- A disallowed transition raises `InvalidTransitionError`, a subclass of
+  `ValueError`, whose message names both the current and the requested state.
+  The order's state and history are not changed.
+- Each successful transition appends a `HistoryRecord` with `from_state`,
+  `to_state`, `timestamp` and `note` (`None` when not given).
+- Timestamps come from a zero-argument clock callable. The default returns a
+  timezone-aware UTC datetime. A different clock can be passed to `Order` for
+  deterministic timestamps.
+- `OrderRepository.add` stores orders in insertion order, and
+  `list_by_state` returns the orders currently in the given state.
