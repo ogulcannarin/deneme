@@ -94,3 +94,43 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# expression_calc
+
+A small arithmetic expression library with its own tokenizer and recursive-descent parser. It never uses `eval`, `exec` or any other dynamic code execution.
+
+## Features
+
+- Integers and decimals (`1`, `2.25`), operators `+ - * /`, parentheses and unary minus (`-3`, `-(2+1)`, `2*-3`).
+- Standard precedence: `*` and `/` bind tighter than `+` and `-`; equal-precedence operators are left-associative.
+- Variables: `x = 5` assigns and returns the value; later expressions may use `x`. Names start with a letter and may contain letters, digits and underscores. Names are case-sensitive.
+- Whitespace: spaces and tabs are ignored.
+- Results are `int` when the value is a whole number (`6/3` and `2.0*3` give `6`), otherwise `float` (`7/2` gives `3.5`).
+
+## Usage
+
+```python
+from expression_calc import Evaluator, evaluate
+
+ev = Evaluator()
+ev.evaluate('x = 5')      # 5
+ev.evaluate('x*2')        # 10
+ev.evaluate('2*(3+4)')    # 14
+evaluate('7/2')           # 3.5
+```
+
+## Errors
+
+All errors derive from `CalcError`.
+
+| Exception | Builtin base | Extra attribute |
+|---|---|---|
+| `ExpressionSyntaxError` | `ValueError` | `position`: 0-based character index of the problem |
+| `DivisionByZeroError` | `ZeroDivisionError` | none |
+| `UndefinedVariableError` | `NameError` | `name`: the undefined variable name |
+
+Inputs nested more than 100 levels deep (parentheses or unary minus) are reported as `ExpressionSyntaxError`.
+
+## Module layout
+
+Everything lives in `expression_calc.py`: tokenizer, parser, AST evaluation, result normalisation and the public `Evaluator` class.

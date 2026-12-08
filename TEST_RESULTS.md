@@ -36,3 +36,31 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_expression_calc.py`, the acceptance suite the task owner approved before any code was written (ts4c66ca962cc8).
+- Run: docker sandbox, `python -m unittest -v test_expression_calc.py`.
+- Result: 14 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_assignment_returns_value | passed |
+| test_basic_arithmetic | passed |
+| test_decimal_numbers | passed |
+| test_division_by_zero | passed |
+| test_error_kinds_are_distinct | passed |
+| test_integer_or_float_result_type | passed |
+| test_left_to_right_same_precedence | passed |
+| test_precedence | passed |
+| test_syntax_error_position | passed |
+| test_unary_minus | passed |
+| test_undefined_variable | passed |
+| test_variable_in_expression_and_reassignment | passed |
+| test_variable_names_start_with_letter | passed |
+| test_whitespace_ignored | passed |
+
+Run them locally from this folder: `python -m unittest -v test_expression_calc.py`.
