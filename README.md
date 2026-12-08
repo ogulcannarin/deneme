@@ -94,3 +94,50 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Yapılacaklar Komut Satırı Aracı
+
+Yapılacakları JSON dosyasında tutan basit bir komut satırı aracıdır.
+
+## Kullanım
+
+Dosya yolu `--file <yol>` ile zorunlu olarak verilir. Seçenek komutun önünde ya da arkasında olabilir.
+
+```
+main(['--file', 'todo.json', 'add', 'buy', 'milk'])   # Added 1
+main(['--file', 'todo.json', 'list'])                 # 1 [ ] buy milk
+main(['--file', 'todo.json', 'done', '1'])            # tamamlandı olarak işaretler
+main(['--file', 'todo.json', 'remove', '1'])          # görevi siler
+```
+
+## Komutlar
+
+- `add <metin>`: Yeni görev ekler ve `Added <id>` yazdırır. Birden fazla argüman tek boşlukla birleştirilir. Boş veya yalnızca boşluktan oluşan metin hata verir.
+- `list`: Görevleri id sırasıyla `<id> [ ] <metin>` veya tamamlanmışsa `<id> [x] <metin>` biçiminde yazdırır. Görev yoksa `No tasks` yazdırır.
+- `done <id>`: Görevi tamamlanmış olarak işaretler.
+- `remove <id>`: Görevi siler.
+
+## Depolama
+
+Veri JSON biçiminde saklanır:
+
+```
+{
+  "next_id": 3,
+  "tasks": [
+    {"id": 1, "text": "buy milk", "done": true}
+  ]
+}
+```
+
+- `next_id` kalıcı bir sayaçtır. Silinen id'ler tekrar kullanılmaz.
+- Dosya yoksa boş bir liste kabul edilir.
+- Dosya bozuksa araç hata verir ve dosyaya dokunmaz.
+- Kayıt işlemi önce aynı dizinde geçici bir dosyaya yazar, ardından `os.replace` ile yerine koyar.
+
+## Çıkış kodları
+
+- `0`: Başarı.
+- `1`: Hata. Hata mesajı stderr'e yazılır ve stdout boş kalır.
+
+Hata durumları: `--file` eksikliği, bilinmeyen komut, eksik argüman, boş metin, bilinmeyen veya tamsayı olmayan id, bozuk veri dosyası ve yazma hatası.

@@ -36,3 +36,35 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_todo_cli.py`, the acceptance suite the task owner approved before any code was written (ts63451eb5e58e).
+- Run: docker sandbox, `python -m unittest -v test_todo_cli.py`.
+- Result: 18 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_add_ids_increase | passed |
+| test_add_joins_words_with_single_space | passed |
+| test_add_prints_first_id | passed |
+| test_corrupt_file_is_error_and_untouched | passed |
+| test_done_marks_task_completed | passed |
+| test_empty_or_blank_text_is_error | passed |
+| test_file_option_is_required | passed |
+| test_id_counter_persists_across_runs | passed |
+| test_ids_never_reused_after_remove | passed |
+| test_list_empty_prints_no_tasks | passed |
+| test_list_pending_and_done_in_id_order | passed |
+| test_missing_argument_is_error | passed |
+| test_missing_file_is_empty_list | passed |
+| test_non_integer_id_is_error | passed |
+| test_remove_deletes_task | passed |
+| test_tasks_persist_between_runs | passed |
+| test_unknown_command_is_error | passed |
+| test_unknown_id_is_error | passed |
+
+Run them locally from this folder: `python -m unittest -v test_todo_cli.py`.
