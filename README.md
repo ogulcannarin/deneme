@@ -94,3 +94,40 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Klinik Randevu API
+
+Bir klinik için doktor ve hasta kaydı, haftalık çalışma saatleri, randevu oluşturma ve iptal işlemlerini yöneten FastAPI tabanlı bir backend.
+
+## Mimari
+
+- clinic_service.py: İş kurallarını içeren saf Python servisi (ClinicService) ve SQLite erişim katmanı. Kurallar burada uygulanır; API katmanı yalnızca servisi çağırır.
+- clinic_api.py: create_app(db_path, clock=None) ile oluşturulan ince FastAPI katmanı. Alan hatalarını HTTP kodlarına çevirir: bilinmeyen kimlik 404, çakışma 409, geçersiz istek veya kural ihlali 422.
+- Veriler SQLite dosyasında saklanır; uygulama yeniden başlatıldığında veriler korunur.
+
+## Kullanım
+
+from clinic_api import create_app
+
+app = create_app('clinic.db')
+
+Swagger arayüzü /docs adresinde, OpenAPI şeması /openapi.json adresinde sunulur.
+
+## Kurallar
+
+- Randevular 30 dakikalıktır ve başlangıç, doktorun bir çalışma aralığının içinde ve o aralığın başlangıcından itibaren 30 dakikalık ızgaraya uymalıdır.
+- Bir doktorda veya bir hastada çakışan randevu 409 ile reddedilir.
+- Geçmiş bir başlangıç zamanı 422 ile reddedilir. Şu an, enjekte edilebilir bir saatten (clock) alınır; varsayılan yerel sistem saatidir.
+- Zaman damgaları yerel saate göre saf (saat dilimi içermeyen) ISO 8601 metinleridir. Saat dilimi ekli başlangıçlar 422 ile reddedilir.
+- İptal edilen randevu satırı 'cancelled' durumuyla saklanır, hasta geçmişinde görünür ve ilgili saat yeniden alınabilir hale gelir.
+- Boş saatler listesi yalnızca gelecekteki ve henüz alınmamış 30 dakikalık başlangıçları içerir.
+- Çalışma saati değiştirildiğinde mevcut randevular yeniden doğrulanmaz.
+
+## Uç noktalar
+
+- POST /doctors, GET /doctors, GET /doctors/{id}
+- PUT /doctors/{id}/working-hours/{weekday} (weekday: 0 Pazartesi - 6 Pazar)
+- GET /doctors/{id}/free-slots?date=YYYY-MM-DD
+- POST /patients, GET /patients, GET /patients/{id}
+- GET /patients/{id}/appointments (past ve upcoming anahtarları)
+- POST /appointments, POST /appointments/{id}/cancel

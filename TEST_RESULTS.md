@@ -36,3 +36,40 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_clinic_api.py`, the acceptance suite the task owner approved before any code was written (tsc6a312c0cc55).
+- Run: docker sandbox, `python -m unittest -v test_clinic_api.py`.
+- Result: 23 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_api_booking_status_codes | passed |
+| test_api_free_slots_and_patient_appointments | passed |
+| test_api_working_hours_put | passed |
+| test_blank_name_rejected | passed |
+| test_book_off_grid_rejected | passed |
+| test_book_outside_hours_rejected | passed |
+| test_book_past_rejected | passed |
+| test_cancel_frees_slot_and_keeps_row | passed |
+| test_data_survives_restart | passed |
+| test_doctor_overlap_rejected | passed |
+| test_double_cancel_and_unknown_id | passed |
+| test_free_slots_follow_interval_start_grid | passed |
+| test_invalid_intervals_rejected | passed |
+| test_list_and_view_doctor | passed |
+| test_list_and_view_patient | passed |
+| test_openapi_and_swagger_served | passed |
+| test_patient_appointments_split_past_upcoming | passed |
+| test_patient_overlap_rejected | passed |
+| test_register_returns_id_and_name | passed |
+| test_several_intervals_free_slots | passed |
+| test_unknown_doctor_hours_key_error | passed |
+| test_weekday_out_of_range | passed |
+| test_working_hours_replace | passed |
+
+Run them locally from this folder: `python -m unittest -v test_clinic_api.py`.
