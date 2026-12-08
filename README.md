@@ -94,3 +94,37 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Bank Account System
+
+A small in-memory bank account system split into four modules.
+
+## Modules
+
+- bank_models.py: Account and Transaction data types, kind constants, and the exceptions InsufficientFundsError (a ValueError) and UnknownAccountError (a KeyError).
+- bank_ledger.py: Ledger, an append-only record of successful operations with global sequence numbers starting at 1.
+- bank_service.py: AccountService, which opens accounts and performs deposit, withdraw and transfer operations.
+- bank_statement.py: StatementReport, which builds an account statement with the running Decimal balance after each entry.
+
+## Usage
+
+    from bank_service import AccountService
+    from bank_statement import StatementReport
+    from decimal import Decimal
+
+    service = AccountService()
+    a = service.open_account('Ali')
+    b = service.open_account('Ayse')
+    service.deposit(a, Decimal('100.50'))
+    service.transfer(a, b, Decimal('40'))
+    for line in StatementReport.build(service, a):
+        print(line.seq, line.kind, line.amount, line.balance_after)
+
+## Rules
+
+- All amounts are Decimal values kept exactly as given; ints are converted to Decimal.
+- Amounts must be positive and finite.
+- Failed operations change no balance and create no ledger entry.
+- A transfer is one ledger entry visible in the statements of both accounts.
+- A transfer to the same account is rejected.
+- Balances are held in memory and are lost when the process exits.

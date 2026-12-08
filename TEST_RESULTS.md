@@ -36,3 +36,31 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_bank_ledger.py`, the acceptance suite the task owner approved before any code was written (tsb96ce927d6a7).
+- Run: docker sandbox, `python -m unittest -v test_bank_ledger.py`.
+- Result: 14 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_deposit_increases_balance | passed |
+| test_excess_withdraw_and_transfer_rejected | passed |
+| test_failed_operations_not_recorded | passed |
+| test_ledger_assigns_sequence_and_filters_by_account | passed |
+| test_ledger_entries_per_account_in_order | passed |
+| test_non_positive_amount_rejected | passed |
+| test_open_account_starts_at_zero | passed |
+| test_statement_rows_balance_after | passed |
+| test_tiny_amount_kept_exact | passed |
+| test_transfer_moves_amount_keeps_total | passed |
+| test_transfer_recorded_once_for_both_accounts | passed |
+| test_unknown_account_raises_keyerror | passed |
+| test_withdraw_decreases_balance | passed |
+| test_withdraw_exact_balance_boundary | passed |
+
+Run them locally from this folder: `python -m unittest -v test_bank_ledger.py`.
