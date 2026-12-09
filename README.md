@@ -94,3 +94,38 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Rota Planlayıcı (Route Planner)
+
+Şehirler arası yolları tutan ve en kısa rotayı bulan, yalnızca Python standart kütüphanesini kullanan bir kütüphanedir.
+
+## Kullanım
+
+```python
+from route_planner import RoutePlanner
+
+planner = RoutePlanner()
+planner.add_road('A', 'B', 1)
+planner.add_road('B', 'C', 1)
+planner.add_road('A', 'C', 5)
+
+planner.shortest_route('A', 'C')   # (['A', 'B', 'C'], 2)
+planner.reachable_within('A', 1)   # ['B']
+
+planner.close_road('A', 'B')
+planner.shortest_route('A', 'C')   # (['A', 'C'], 5)
+```
+
+## Metotlar
+
+- `add_road(city_a, city_b, distance)`: İki şehir arasına çift yönlü yol ekler. Mesafe, sonlu ve 0'dan büyük bir sayı olmalıdır; aksi halde `ValueError` fırlatılır. Bool değerler kabul edilmez. Aynı yol tekrar eklenirse mesafesi güncellenir.
+- `close_road(city_a, city_b)`: Yolu iki yönde de kapatır. Kapalı yol sonraki hesaplarda kullanılmaz.
+- `shortest_route(start, end)`: Toplam mesafesi en kısa rotayı `(şehir_listesi, toplam_mesafe)` olarak döner. Rota yoksa `None` döner. Bilinmeyen şehir için `KeyError` fırlatılır.
+- `reachable_within(city, max_distance)`: Başlangıç şehrinden en kısa toplam mesafesi `max_distance` değerine eşit veya daha küçük olan şehirleri, ad sırasına göre listeler. Başlangıç şehri listeye dahil edilmez. Bilinmeyen şehir için `KeyError` fırlatılır.
+
+## Tasarım Notları
+
+- Yollar, `şehir -> {komşu: mesafe}` biçiminde bir sözlük yapısında tutulur ve her iki yön de güncellenir.
+- En kısa rota hesabı, `heapq` ile Dijkstra algoritması kullanılarak yapılır; kenar ağırlıkları toplam mesafeye göre değerlendirilir.
+- Kapatılan yollar bağlantı yapısından silinir; bu nedenle hem rota hem erişilebilirlik hesabı onları görmez.
+- Bir şehrin tüm yolları kapatılsa bile şehir bilinen şehirler arasında kalır.

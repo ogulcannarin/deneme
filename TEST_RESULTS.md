@@ -36,3 +36,29 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_route_planner.py`, the acceptance suite the task owner approved before any code was written (ts6c20c4db7ffb).
+- Run: docker sandbox, `python -m unittest -v test_route_planner.py`.
+- Result: 12 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_add_road_is_two_way | passed |
+| test_closed_road_not_used | passed |
+| test_closing_only_road_gives_none | passed |
+| test_no_route_returns_none | passed |
+| test_non_positive_distance_rejected | passed |
+| test_reachable_respects_closed_road | passed |
+| test_reachable_sorted_by_name | passed |
+| test_reachable_unknown_city_raises_key_error | passed |
+| test_reachable_uses_shortest_route_distance | passed |
+| test_reachable_within_inclusive_excludes_origin | passed |
+| test_shortest_route_picks_smaller_total | passed |
+| test_unknown_city_raises_key_error | passed |
+
+Run them locally from this folder: `python -m unittest -v test_route_planner.py`.
