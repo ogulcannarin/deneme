@@ -36,3 +36,29 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_md_converter.py`, the acceptance suite the task owner approved before any code was written (tsd21c893d36de).
+- Run: docker sandbox, `python -m unittest -v test_md_converter.py`.
+- Result: 12 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_blank_line_separates_paragraphs | passed |
+| test_code_content_is_literal_but_escaped | passed |
+| test_consecutive_dash_lines_form_one_list | passed |
+| test_em | passed |
+| test_empty_input_returns_empty_string | passed |
+| test_hash_without_space_is_paragraph | passed |
+| test_heading_levels | passed |
+| test_inline_code | passed |
+| test_line_break_kept_inside_paragraph | passed |
+| test_link | passed |
+| test_strong | passed |
+| test_text_special_characters_escaped | passed |
+
+Run them locally from this folder: `python -m unittest -v test_md_converter.py`.

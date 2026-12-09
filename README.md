@@ -94,3 +94,35 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Markdown'dan HTML'e Dönüştürücü
+
+Markdown'ın küçük bir alt kümesini HTML'e çeviren, yalnızca Python standart kütüphanesini kullanan bir modüldür.
+
+## Kullanım
+
+```python
+from md_converter import markdown_to_html
+
+print(markdown_to_html("# Başlık\n\nMerhaba **dünya**\n- a\n- b"))
+```
+
+## Desteklenen sözdizimi
+
+- Başlıklar: satır başında 1-3 adet `#` ve ardından bir boşluk (`# a` → `<h1>`). `#Başlık` bir paragraf olarak kalır.
+- Paragraflar: boş satırla ayrılan metin blokları `<p>` olur. Paragraf içindeki satır sonları `\n` olarak korunur.
+- Satır içi: `**kalın**` → `<strong>`, `*italik*` → `<em>`, `` `kod` `` → `<code>`, `[metin](adres)` → `<a href="adres">metin</a>`.
+- Listeler: ardışık `- ` ile başlayan satırlar tek bir `<ul>` içinde `<li>` olur.
+- `<`, `>` ve `&` karakterleri HTML için kaçışlanır. Kod içeriği yalnızca kaçışlanır, başka bir dönüşüm uygulanmaz.
+
+## Girdi ve çıktı
+
+- Girdi bir `str` olmalıdır; başka bir tür `TypeError` fırlatır.
+- Boş girdi veya yalnızca boş satırlardan oluşan girdi `''` döndürür.
+- Satır sonları LF, CRLF veya CR olabilir.
+
+## Sınırlamalar
+
+- Satır içi işaretleyiciler satır sonlarını aşarak eşleşmez.
+- Kapanmamış bir backtick düz metin olarak çıktıya gider.
+- Başlık ve liste öğelerinin baş ve son boşlukları kırpılır.
