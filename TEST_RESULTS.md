@@ -36,3 +36,35 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_template_engine.py`, the acceptance suite the task owner approved before any code was written (tsd501f3ac7c66).
+- Run: docker sandbox, `python -m unittest -v test_template_engine.py`.
+- Result: 18 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_dotted_lookup | passed |
+| test_for_empty_list | passed |
+| test_for_loop | passed |
+| test_html_escape | passed |
+| test_if_false_else | passed |
+| test_if_true_branch | passed |
+| test_if_truthiness | passed |
+| test_if_without_else | passed |
+| test_malformed_tag_valueerror | passed |
+| test_nested_for | passed |
+| test_nested_if_in_for | passed |
+| test_raw_filter | passed |
+| test_unclosed_block_valueerror | passed |
+| test_undefined_dotted_keyerror | passed |
+| test_undefined_if_condition_keyerror | passed |
+| test_undefined_loop_list_keyerror | passed |
+| test_undefined_name_keyerror | passed |
+| test_variable_replaced | passed |
+
+Run them locally from this folder: `python -m unittest -v test_template_engine.py`.

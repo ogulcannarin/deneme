@@ -94,3 +94,35 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# Metin Şablon Motoru (Template Engine)
+
+A small template engine written with the Python standard library only.
+
+## Usage
+
+```python
+from template_engine import Template
+
+t = Template('Merhaba {{ ad }}!')
+print(t.render({'ad': 'Ali'}))  # Merhaba Ali!
+```
+
+## Syntax
+
+- `{{ name }}` outputs a context value. Dotted names such as `{{ kullanici.ad }}` read nested mappings.
+- `{{ name|raw }}` outputs the value without HTML escaping.
+- `{% if name %}...{% else %}...{% endif %}` selects a branch by the truthiness of a context value. The `else` part is optional.
+- `{% for x in items %}...{% endfor %}` iterates over a context value. Blocks can be nested.
+
+## Escaping
+
+Values are HTML-escaped by default: `&` becomes `&amp;`, `<` becomes `&lt;`, `>` becomes `&gt;`, `"` becomes `&quot;`, and `'` becomes `&#x27;`.
+
+## Errors
+
+- `KeyError`: a referenced name, or any segment of a dotted name, is missing from the context. This includes undefined `if` conditions and undefined `for` iterables.
+- `ValueError`: syntax errors, such as an unclosed `if` or `for` block, an unmatched `else`, `endif` or `endfor`, an unknown tag, an `if` without a condition, or a malformed tag.
+- `TypeError`: the source is not a string, the render context is not a mapping, or a `for` target is not iterable.
+
+The template is parsed when it is constructed, so syntax errors are raised by `Template(...)`.
