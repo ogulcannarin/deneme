@@ -36,3 +36,29 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_ttl_lru_cache.py`, the acceptance suite the task owner approved before any code was written (tsbfb04f32391f).
+- Run: docker sandbox, `python -m unittest -v test_ttl_lru_cache.py`.
+- Result: 12 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_delete_removes_key | passed |
+| test_expired_entry_does_not_occupy_capacity | passed |
+| test_expired_read_is_miss_and_returns_default | passed |
+| test_full_cache_evicts_least_recently_used_read | passed |
+| test_full_cache_evicts_oldest_put_without_reads | passed |
+| test_get_missing_returns_default_or_none | passed |
+| test_put_existing_key_marks_most_recent | passed |
+| test_put_replaces_ttl | passed |
+| test_put_then_get_returns_value | passed |
+| test_put_without_ttl_never_expires | passed |
+| test_stats_counts_hits_and_misses | passed |
+| test_ttl_entry_expires_at_deadline | passed |
+
+Run them locally from this folder: `python -m unittest -v test_ttl_lru_cache.py`.

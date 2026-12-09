@@ -94,3 +94,30 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# TTL LRU Cache
+
+Kapasite sinirli, kayit basina omru (saniye) olan saf Python onbellek kutuphanesi.
+
+## Kullanim
+
+```python
+from ttl_lru_cache import LRUCache
+
+fake_now = [0.0]
+cache = LRUCache(2, clock=lambda: fake_now[0])
+cache.put("a", "A", ttl=10)
+cache.get("a")          # "A"
+fake_now[0] = 10.0
+cache.get("a", "yok")   # "yok" (ttl doldu)
+cache.stats()            # {"hits": 1, "misses": 1}
+```
+
+## Davranis
+
+- `LRUCache(capacity, clock=time.monotonic)`: kapasite ve saat fonksiyonu.
+- `put(key, value, ttl=None)`: degeri ve omru yazar; var olan anahtar icin hem degeri hem ttl'i degistirir (ttl verilmezse kayit sona ermez) ve anahtari en son kullanilan yapar. Eklemeden once suresi dolmus kayitlar temizlenir, sonra en eski canli kayit kapasite asiminda cikarilir.
+- `get(key, default=None)`: canli kayit icin degeri dondurur ve kullanimi gunceller. Yoksa veya suresi dolmussa varsayilani dondurur; suresi dolmus kayit silinir ve iska sayilir.
+- `delete(key)`: anahtari siler; yoksa sessizce gecer.
+- `stats()`: `{"hits": ..., "misses": ...}` sozlugunu dondurur.
+- Sure siniri: `clock() >= expires_at` ise kayit suresi dolmus sayilir.
