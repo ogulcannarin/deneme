@@ -94,3 +94,40 @@ Varsayılan veritabanı dosyası çalışma dizininde fleet.db olarak oluşturul
 - Tek bir SQLite bağlantısı kullanılır; yoğun eşzamanlı yazımlar için bağlantı havuzu ve kilit yönetimi eklenmelidir.
 - Benzerlik ağırlıkları ve değerleme katsayıları sabittir; ihtiyaca göre yapılandırılabilir hale getirilebilir.
 - Kimlik doğrulama ve yetkilendirme bu sürümde yoktur.
+
+# cron_expression
+
+A standard-library-only Python module that parses five-field cron expressions and calculates next run times.
+
+## Fields
+
+| Field | Allowed values |
+|---|---|
+| minute | 0-59 |
+| hour | 0-23 |
+| day of month | 1-31 |
+| month | 1-12 |
+| day of week | 0-6 (0 = Sunday, 6 = Saturday) |
+
+Each field accepts `*`, single numbers, comma lists (`1,15`), ranges (`1-5`), and steps (`*/15`, `10-30/5`).
+
+When both day of month and day of week are restricted (neither is `*`), a day matches if either field matches, as in standard cron.
+
+## Usage
+
+```python
+from datetime import datetime
+from cron_expression import CronExpression
+
+expr = CronExpression('30 9 * * *')
+expr.next_after(datetime(2024, 1, 1, 8, 0))   # 2024-01-01 09:30:00
+expr.next_times(datetime(2024, 1, 1, 8, 0), 3)  # list of 3 naive datetimes
+```
+
+## Behaviour
+
+- Results are naive datetimes with seconds and microseconds set to zero.
+- The search is strictly after the start, normalized to the start's minute.
+- Invalid expressions (wrong field count, out-of-range values, malformed syntax, reversed ranges, step 0, day of week 7) raise `ValueError`.
+- Expressions with no match within the bounded search horizon (for example `0 0 31 2 *`) raise `ValueError`.
+- Timezone-aware start datetimes raise `ValueError`.

@@ -36,3 +36,33 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_cron_expression.py`, the acceptance suite the task owner approved before any code was written (ts0d09f921ab91).
+- Run: docker sandbox, `python -m unittest -v test_cron_expression.py`.
+- Result: 16 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| test_adim | passed |
+| test_aralik | passed |
+| test_bes_alan_zorunlu | passed |
+| test_gecersiz_sozdizimi | passed |
+| test_gun_or | passed |
+| test_gun_tek_alan | passed |
+| test_hafta_gunu_7_reddedilir | passed |
+| test_hic_eslesmeyen | passed |
+| test_naive_cikti | passed |
+| test_pazar_0 | passed |
+| test_saniye_sifirlama | passed |
+| test_sinir_degerleri | passed |
+| test_sonraki_n | passed |
+| test_ters_aralik_ve_sifir_adim | passed |
+| test_virgul_listesi | passed |
+| test_yildiz_ve_tek_sayi | passed |
+
+Run them locally from this folder: `python -m unittest -v test_cron_expression.py`.
