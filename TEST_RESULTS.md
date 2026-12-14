@@ -36,3 +36,28 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `test_feature.test.ts`, the acceptance suite the task owner approved before any code was written (ts04188ad2cecd).
+- Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
+- Result: 13 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| Inventory.add > add qty değerlerini sku stoğuna toplar: add("apple",3) ve add("apple",2) sonrasında count("apple") 5 dön | passed |
+| Inventory.add > boş sku ile add çağrısı RangeError fırlatır ve hiçbir sku stoka eklenmez (skus() boş kalır) | passed |
+| Inventory.add > qty pozitif tam sayı değilse (0, -1, 1.5, NaN, Infinity) add RangeError fırlatır ve stok değişmez | passed |
+| Inventory.add > qty tam olarak 1 olduğunda add kabul edilir ve count 1 döndürür (alt sınır) | passed |
+| Inventory.count > bilinmeyen sku için count 0 döndürür | passed |
+| Inventory.remove > bilinmeyen sku için remove Error fırlatır (stok 0 kabul edilir) | passed |
+| Inventory.remove > mevcut stok tam olarak qty kadarsa remove kabul edilir ve count 0 döndürür (sınır değer) | passed |
+| Inventory.remove > qty pozitif tam sayı değilse (0, -1, 1.5, NaN, Infinity) remove RangeError fırlatır ve stok değişmez | passed |
+| Inventory.remove > remove qty kadar stoktan düşer: add 5 sonra remove 2 ile count 3 olur | passed |
+| Inventory.remove > stoktan fazla qty çıkarılmaya çalışılırsa remove Error fırlatır ve stok değişmez | passed |
+| Inventory.skus > skus yalnızca stoğu 0dan büyük olan sku leri alfabetik sırayla döndürür | passed |
+| Inventory.skus > yeni oluşturulmuş envanterde skus boş dizi döndürür | passed |
+| hata durumlarında stok değişmez > başarısız remove çağrısından sonra count ve skus önceki değerlerini korur | passed |
