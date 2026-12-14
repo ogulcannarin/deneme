@@ -36,3 +36,30 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_update_partial_keeps_other_fields | passed |
 
 Run them locally from this folder: `python -m unittest -v test_feature.py`.
+
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts069ab05483e7).
+- Run: the pinned Go sandbox image; the result is bound to a signed receipt.
+- Result: 15 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| TestEnter > Leave ile çıkarılan plaka Enter ile tekrar girebilir | passed |
+| TestEnter > boş plaka ile Enter ErrInvalidPlate döndürür ve boş yer sayısı değişmez | passed |
+| TestEnter > dolu otoparka Enter ErrFull döndürür ve içerideki plakalar değişmez | passed |
+| TestEnter > içeride olan plaka ile Enter ErrAlreadyInside döndürür ve durum değişmez | passed |
+| TestEnter > içeride olmayan bir araç Enter ile kabul edilir ve boş yer sayısı bir azalır | passed |
+| TestEnter > kapasiteye tam ulaşan son araç kabul edilir: kapasite 2 iken iki Enter de nil döner | passed |
+| TestFree > Free, araçlar girip çıktıkça kapasite eksi içerideki araç sayısını döndürür | passed |
+| TestLeave > boş otoparkta Leave ErrNotInside döndürür | passed |
+| TestLeave > içeride olmayan plaka için Leave ErrNotInside döndürür ve durum değişmez | passed |
+| TestLeave > içerideki araç Leave ile çıkarılır ve boş yer sayısı bir artar | passed |
+| TestNewLot > kapasite -1 ise ErrInvalidCapacity döner | passed |
+| TestNewLot > kapasite 0 ise ErrInvalidCapacity döner ve otopark nil olur | passed |
+| TestNewLot > kapasite 1 kabul edilir ve yeni otoparkın boş yer sayısı kapasiteye eşittir | passed |
+| TestPlates > Plates plakaları byte sırasına göre artan sırada döndürür | passed |
+| TestPlates > otopark boşken Plates boş dilim (uzunluk 0) döndürür | passed |
