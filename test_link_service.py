@@ -92,7 +92,7 @@ class ShortenTests(unittest.TestCase):
         self.assertEqual(s.shorten(URL, None), "lnk2")
 
     def test_auto_code_skips_used(self):
-        """Otomatik üretim kullanımda olan lnk2 kodunu atlar ve ilk kullanılmayan kodu verir."""
+        "Otomatik kod üretimi kullanımdaki kodu atlamalı: lnk2 doluyken ilk shorten lnk1, sonraki lnk3 döndürmeli; kodlar 'lnk1' ve 'lnk3' metin olarak verilir."
         s = LinkService()
         s.shorten(URL, "lnk2")
         self.assertEqual(s.shorten(URL), "lnk1")
@@ -210,13 +210,25 @@ class ApiRouteTests(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_stats_returns_url_and_hits(self):
-        """GET /links/<kod>/stats 200 ve {\"url\": adres, \"hits\": sayı} döndürür."""
+        """GET /links/<kod>/stats 200 ve {\"code\": kod, \"url\": adres, \"hits\": sayı} döndürür."""
         s = LinkService()
         s.shorten(URL, "abc")
         handle(s, "GET", "/links/abc")
         handle(s, "GET", "/links/abc")
         status, body = handle(s, "GET", "/links/abc/stats")
-        self.assertEqual((status, body), (200, {"url": URL, "hits": 2}))
+        self.assertEqual((status, body), (200, {"code": "abc", "url": URL, "hits": 2}))
+
+    def test_stats_body_has_exact_keys(self):
+        "GET /links/<code>/stats 200 döndürür; gövde tam olarak 'code', 'url', 'hits' anahtarlarına sahip sözlük olmalı; code istenen kod (örn. 'def'), url saklanan adres, hits tamsayı sayaç."
+        s = LinkService()
+        s.shorten(URL2, "def")
+        handle(s, "GET", "/links/def")
+        status, body = handle(s, "GET", "/links/def/stats")
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body.keys()), {"code", "url", "hits"})
+        self.assertEqual(body["code"], "def")
+        self.assertEqual(body["url"], URL2)
+        self.assertEqual(body["hits"], 1)
 
     def test_stats_does_not_count_hit(self):
         """stats çağrısı tıklanma sayısını artırmaz."""
@@ -232,13 +244,15 @@ class ApiRouteTests(unittest.TestCase):
         status, body = handle(s, "GET", "/links/nope/stats")
         self.assertEqual(status, 404)
 
-    def test_delete_204(self):
-        """DELETE /links/<kod> 204 ve {} döndürür ve kodu siler."""
+    def test_delete_200_returns_deleted_code(self):
+        """DELETE /links/<kod> başarılıysa 200 ve {\"deleted\": kod} döndürür ve kodu siler."""
         s = LinkService()
         s.shorten(URL, "abc")
-        self.assertEqual(handle(s, "DELETE", "/links/abc"), (204, {}))
+        self.assertEqual(handle(s, "DELETE", "/links/abc"), (200, {"deleted": "abc"}))
         with self.assertRaises(KeyError):
             s.resolve("abc")
+        status, body = handle(s, "GET", "/links/abc")
+        self.assertEqual(status, 404)
 
     def test_delete_unknown_404(self):
         """Bilinmeyen kod için DELETE /links/<kod> 404 döndürür."""

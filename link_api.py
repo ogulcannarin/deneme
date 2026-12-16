@@ -50,7 +50,7 @@ def handle(
                 service.delete(code)
             except KeyError:
                 return _error(404, "link not found")
-            return 204, {}
+            return 200, {"deleted": code}
         return _error(404, "route not found")
 
     if len(segments) == 4 and segments[2] != "" and segments[3] == "stats":
@@ -61,7 +61,7 @@ def handle(
                 hit_count = service.hits(code)
             except KeyError:
                 return _error(404, "link not found")
-            return 200, {"url": url, "hits": hit_count}
+            return 200, {"code": code, "url": url, "hits": hit_count}
         return _error(404, "route not found")
 
     return _error(404, "route not found")
