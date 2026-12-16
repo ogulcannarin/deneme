@@ -61,6 +61,20 @@ func (s *TourService) get(id int) (*tour, error) {
 	return t, nil
 }
 
+// Rename changes the name of an existing tour. Existence is checked first,
+// then the new name must not be empty or whitespace-only.
+func (s *TourService) Rename(id int, name string) error {
+	t, err := s.get(id)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(name) == "" {
+		return ErrTourRule
+	}
+	t.name = name
+	return nil
+}
+
 // Book registers a person on a tour.
 func (s *TourService) Book(id int, person string) error {
 	t, err := s.get(id)

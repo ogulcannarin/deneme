@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `tour_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts3eeeb92f0a71).
+- Tests: `tour_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts2e1b0348cdfa).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 45 passed, 0 failed.
+- Result: 55 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -49,8 +49,18 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestHandleGet > bos turda attendees bos liste olarak doner | passed |
 | TestHandleGet > olmayan tur icin GET 404 dondurur | passed |
 | TestHandleGet > sayi olmayan tur kimligi icin GET 404 dondurur | passed |
+| TestHandlePatch > PATCH ad eksikse 400 ve hata govdesi dondurur | passed |
+| TestHandlePatch > PATCH bos veya bosluk ad icin 400 dondurur ve ad degismez | passed |
+| TestHandlePatch > PATCH gecerli ad ile 200 ve GET govdesini yeni adla dondurur | passed |
+| TestHandlePatch > PATCH olmayan tur icin 404 dondurur | passed |
+| TestHandlePatch > PATCH olmayan turda ad eksikse 404 kazanir | passed |
+| TestHandlePatch > PATCH sayi olmayan tur kimligi icin 404 dondurur | passed |
 | TestHandleUnknown > tanimsiz yontem ve yollar 404 dondurur | passed |
 | TestInfo > Remaining kapasite eksi katilimci sayisina esittir | passed |
 | TestInfo > katilimcilar kayit sirasiyla listelenir | passed |
 | TestInfo > olmayan tur icin Info ErrTourNotFound dondurur | passed |
 | TestInfo > yeni turda Name Capacity Remaining ve bos katilimci listesi doner | passed |
+| TestRename > Rename bos veya yalnizca bosluk ad icin ErrTourRule dondurur ve ad degismez | passed |
+| TestRename > Rename mevcut turun adini degistirir ve Info yeni adi doner | passed |
+| TestRename > Rename olmayan tur icin ErrTourNotFound dondurur | passed |
+| TestRename > Rename tur yoksa ve ad bossa once ErrTourNotFound dondurur | passed |
