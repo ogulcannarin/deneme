@@ -1,0 +1,44 @@
+# Acceptance test results
+
+Written by the delivery server from the recorded test run, not by the coding agent.
+
+- Tests: `spend_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts6e403b51b609).
+- Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
+- Result: 33 passed, 0 failed.
+- Reviewer verdict: approved.
+
+| Test | Result |
+|---|---|
+| Spend > NotFoundError, Error sınıfından türetilmiş dışa aktarılmış bir sınıftır | passed |
+| Spend > category boşsa veya a-z dışında karakter içeriyorsa RangeError fırlatır | passed |
+| Spend > category yalnız küçük a-z harflerinden oluşan boş olmayan metinleri kabul eder | passed |
+| Spend > cents 1 kabul edilir; 0, -5 ve 2.5 RangeError fırlatır | passed |
+| Spend > day YYYY-AA-GG biçimindeki geçerli tarihleri kabul eder (ay 01-12, gün 01-31, takvim denetimi yok) | passed |
+| Spend > day ayı 00 veya 13, günü 00 veya 32 ya da biçimi YYYY-AA-GG dışındaysa RangeError fırlatır | passed |
+| Spend > day yılı dört haneli değilse RangeError fırlatır | passed |
+| Spend > id 1 kabul edilir; id 0 ve 1.5 RangeError fırlatır | passed |
+| Spend > kurucu id, day, category ve cents alanlarını aynı adlarla saklar | passed |
+| SpendRepo > add aynı id ile ikinci bir kaydı RangeError ile reddeder | passed |
+| SpendRepo > add farklı id li kayıtları saklar ve all bunları döndürür | passed |
+| SpendRepo > all kayıtları day sırasına göre, eşitlikte id artan sırada döndürür | passed |
+| SpendRepo > boş depo için toCsv yalnızca başlık satırını döndürür | passed |
+| SpendRepo > fromCsv aynı id iki kez geçerse RangeError fırlatır | passed |
+| SpendRepo > fromCsv başlık tam olarak id,day,category,cents değilse RangeError fırlatır | passed |
+| SpendRepo > fromCsv geçersiz bir kaydı (kötü gün, kötü kategori, id 0, cents 0) RangeError ile reddeder | passed |
+| SpendRepo > fromCsv id veya cents tam sayı değilse RangeError fırlatır | passed |
+| SpendRepo > fromCsv toCsv çıktısını aynı kayıtlara geri okur | passed |
+| SpendRepo > fromCsv veri satırında tam 4 alan yoksa RangeError fırlatır | passed |
+| SpendRepo > remove olmayan id için NotFoundError fırlatır | passed |
+| SpendRepo > remove var olan kaydı siler; all sonrasında onu içermez | passed |
+| SpendRepo > toCsv ilk satırı tam olarak id,day,category,cents yapar, kayıtları id sırasıyla NL ile birleştirir ve sonda  | passed |
+| SpendService > SpendService kurucusu verilen depoyu herkese açık repo alanında tutar | passed |
+| SpendService > byCategory ay biçimi geçersizse (ör. 2024-13, 2024-1) RangeError fırlatır | passed |
+| SpendService > byCategory ay kategori toplamlarını döndürür; o ayda harcaması olmayan kategori yer almaz | passed |
+| SpendService > byCategory o ayda hiç harcama yoksa boş nesne döndürür | passed |
+| SpendService > largest n 0 için boş dizi döndürür; n 0 dan küçükse RangeError fırlatır | passed |
+| SpendService > largest n harcamayı cents azalan, eşitlikte id artan sırada döndürür | passed |
+| SpendService > monthTotal ay biçimi YYYY-AA dışındaysa RangeError fırlatır | passed |
+| SpendService > monthTotal ay içindeki kayıtların cents toplamını, ay boşsa 0 döndürür | passed |
+| SpendService > monthTotal ay kısmı 01-12 dışındaysa RangeError fırlatır; 01 ve 12 kabul edilir | passed |
+| SpendService > record boş depoda id 1 olan kaydı oluşturup depoya ekler ve döndürür | passed |
+| SpendService > record yeni id yi mevcut en büyük id + 1 yapar | passed |
