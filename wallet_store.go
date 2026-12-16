@@ -5,12 +5,13 @@ import "errors"
 // ErrInsufficient is returned when a spend exceeds the balance.
 var ErrInsufficient = errors.New("insufficient balance")
 
-// Wallet holds a balance in cents.
+// Wallet holds a balance in cents and a history of successful operations.
 type Wallet struct {
 	balance Cents
+	history []string
 }
 
-// NewWallet returns a new wallet with zero balance.
+// NewWallet returns a new wallet with zero balance and empty history.
 func NewWallet() *Wallet {
 	return &Wallet{}
 }
@@ -28,6 +29,7 @@ func (w *Wallet) Add(s string) error {
 		return ErrBadAmount
 	}
 	w.balance += amt
+	w.history = append(w.history, "+"+amt.String())
 	return nil
 }
 
@@ -44,10 +46,18 @@ func (w *Wallet) Spend(s string) error {
 		return ErrInsufficient
 	}
 	w.balance -= amt
+	w.history = append(w.history, "-"+amt.String())
 	return nil
 }
 
 // Balance returns the current balance.
 func (w *Wallet) Balance() Cents {
 	return w.balance
+}
+
+// History returns a copy of the successful operations, in order, as signed amounts.
+func (w *Wallet) History() []string {
+	out := make([]string, len(w.history))
+	copy(out, w.history)
+	return out
 }
