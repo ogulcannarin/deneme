@@ -1,6 +1,7 @@
+import os
 import struct
 import zlib
-from typing import Optional, Sequence
+from typing import Optional, Sequence, Union
 
 _PNG_SIGNATURE = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
 _CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
@@ -455,11 +456,27 @@ def _find_symbol(
     return None
 
 
-def png_to_matrix(data: bytes) -> list[list[int]]:
-    if not isinstance(data, (bytes, bytearray, memoryview)):
-        raise ValueError('input must be PNG bytes')
+def _read_png_file(path_like: Union[str, os.PathLike]) -> bytes:
     try:
-        grid = _decode_dark_grid(bytes(data))
+        path = os.fspath(path_like)
+    except TypeError as exc:
+        raise ValueError('input path is not a valid path') from exc
+    try:
+        with open(path, 'rb') as handle:
+            return handle.read()
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError('cannot read PNG file') from exc
+
+
+def png_to_matrix(data: Union[bytes, bytearray, memoryview, str, os.PathLike]) -> list[list[int]]:
+    if isinstance(data, (bytes, bytearray, memoryview)):
+        raw = bytes(data)
+    elif isinstance(data, (str, os.PathLike)):
+        raw = _read_png_file(data)
+    else:
+        raise ValueError('input must be PNG bytes or a file path')
+    try:
+        grid = _decode_dark_grid(raw)
     except (struct.error, IndexError, zlib.error) as exc:
         raise ValueError('malformed PNG data') from exc
     clusters = _finder_clusters(_finder_candidates(grid))

@@ -168,9 +168,24 @@ def _zeroed(m, cells):
     return out
 
 
+def _write(name, data):
+    path = '/tmp/qr_feature_' + name + '.png'
+    with open(path, 'wb') as handle:
+        handle.write(data)
+    return path
+
+
+class _Path:
+    def __init__(self, path):
+        self._path = path
+
+    def __fspath__(self):
+        return self._path
+
+
 class QrImageTests(unittest.TestCase):
     def test_rows_are_top_to_bottom_and_zero_one_lists(self):
-        """Sonuç satırları üstten alta, her satır soldan sağa 0/1 değerli liste; koyu modül 1, açık modül 0."""
+        '''Sonuç satırları üstten alta, her satır soldan sağa 0/1 değerli liste; koyu modül 1, açık modül 0.'''
         m = _symbol(21)
         got = png_to_matrix(_image(m, 3, 0, 8))
         self.assertIsInstance(got, list)
@@ -181,7 +196,7 @@ class QrImageTests(unittest.TestCase):
                 self.assertIn(v, (0, 1))
 
     def test_quiet_zone_is_excluded(self):
-        """Sessiz bölge matrise girmez: kenar genişliği 1, 4 veya 10 modül olsun, sonuç yalnız 21x21 sembolüdür."""
+        '''Sessiz bölge matrise girmez: kenar genişliği 1, 4 veya 10 modül olsun, sonuç yalnız 21x21 sembolüdür.'''
         m = _symbol(21)
         for q in (1, 4, 10):
             got = png_to_matrix(_image(m, 2, 0, 8, quiet=q))
@@ -189,27 +204,27 @@ class QrImageTests(unittest.TestCase):
             self.assertEqual(got, m)
 
     def test_every_version_1_to_40_is_decoded(self):
-        """Sürüm 1'den 40'a kadar tüm semboller (21..177 modül, 4'er adım) doğru matrisle çözülür."""
+        '''Sürüm 1'den 40'a kadar tüm semboller (21..177 modül, 4'er adım) doğru matrisle çözülür.'''
         for n in range(21, 178, 4):
             with self.subTest(n=n):
                 self.assertEqual(png_to_matrix(_image(_symbol(n), 2, 0, 8)), _symbol(n))
 
     def test_versions_outside_1_to_40_raise_valueerror(self):
-        """17 ve 181 modüllük, ayrıca 4'ün katı olmayan 23 ve 185 modüllük semboller ValueError verir."""
+        '''17 ve 181 modüllük, ayrıca 4'ün katı olmayan 23 ve 185 modüllük semboller ValueError verir.'''
         for n in (17, 23, 181, 185):
             with self.subTest(n=n):
                 with self.assertRaises(ValueError):
                     png_to_matrix(_image(_symbol(n), 2, 0, 8))
 
     def test_module_size_is_read_from_image(self):
-        """Modül başına piksel sayısı görüntüden bulunur: 1, 2, 3, 5 ve 7 piksel için sürüm 2 matrisi aynı çıkar."""
+        '''Modül başına piksel sayısı görüntüden bulunur: 1, 2, 3, 5 ve 7 piksel için sürüm 2 matrisi aynı çıkar.'''
         m = _symbol(25)
         for k in (1, 2, 3, 5, 7):
             with self.subTest(k=k):
                 self.assertEqual(png_to_matrix(_image(m, k, 0, 8)), m)
 
     def test_non_png_input_raises_valueerror(self):
-        """PNG olmayan girdi (boş, metin, JPEG, GIF başlığı) ValueError verir."""
+        '''PNG olmayan girdi (boş, metin, JPEG, GIF başlığı) ValueError verir.'''
         inputs = [b'', b'hello world', bytes([255, 216, 255, 224]) + bytes(20), b'GIF89a' + bytes(20)]
         for data in inputs:
             with self.subTest(data=data[:6]):
@@ -217,7 +232,7 @@ class QrImageTests(unittest.TestCase):
                     png_to_matrix(data)
 
     def test_image_without_symbol_raises_valueerror(self):
-        """QR sembolü bulunamayan PNG (tamamen beyaz 40x40 ya da 7 modüllük kare, 28x28 siyah) ValueError verir."""
+        '''QR sembolü bulunamayan PNG (tamamen beyaz 40x40 ya da 7 modüllük kare, 28x28 siyah) ValueError verir.'''
         white = _png(40, 40, 0, 8, [[255] * 40 for _ in range(40)])
         black = _png(28, 28, 0, 8, [[0] * 28 for _ in range(28)])
         with self.assertRaises(ValueError):
@@ -226,21 +241,21 @@ class QrImageTests(unittest.TestCase):
             png_to_matrix(black)
 
     def test_symbol_without_finder_pattern_raises_valueerror(self):
-        """Konum (finder) desenlerinden biri bozuksa sembol bulunamadı sayılır ve ValueError verilir."""
+        '''Konum (finder) desenlerinden biri bozuksa sembol bulunamadı sayılır ve ValueError verilir.'''
         m = _symbol(21)
         m[3][3] = 0
         with self.assertRaises(ValueError):
             png_to_matrix(_image(m, 2, 0, 8))
 
     def test_grayscale_all_bit_depths(self):
-        """Gri tonlu PNG 1, 2, 4, 8 ve 16 bit derinliklerde doğru matrisi verir."""
+        '''Gri tonlu PNG 1, 2, 4, 8 ve 16 bit derinliklerde doğru matrisi verir.'''
         m = _symbol(21)
         for depth in (1, 2, 4, 8, 16):
             with self.subTest(depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, 0, depth)), m)
 
     def test_gray_threshold_is_half_of_maximum(self):
-        """Parlaklık en yüksek değerin yarısından küçükse koyu (1); değilse açık (0). 1,2,4,8,16 bit için sınır değerler (koyu (max-1)//2, açık max//2+1) doğru sınıflanır."""
+        '''Parlaklık en yüksek değerin yarısından küçükse koyu (1); değilse açık (0). 1,2,4,8,16 bit için sınır değerler (koyu (max-1)//2, açık max//2+1) doğru sınıflanır.'''
         m = _symbol(21)
         for depth in (1, 2, 4, 8, 16):
             with self.subTest(depth=depth):
@@ -251,41 +266,41 @@ class QrImageTests(unittest.TestCase):
                 self.assertEqual(png_to_matrix(_image(m, 2, 0, depth, over=over)), m)
 
     def test_rgb_bit_depths_8_and_16(self):
-        """RGB PNG 8 ve 16 bit derinliklerde doğru matrisi verir."""
+        '''RGB PNG 8 ve 16 bit derinliklerde doğru matrisi verir.'''
         m = _symbol(21)
         for depth in (8, 16):
             with self.subTest(depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, 2, depth)), m)
 
     def test_rgb_pure_red_dark_and_yellow_light(self):
-        """RGB'de saf kırmızı koyu (1), saf sarı açık (0) sayılır."""
+        '''RGB'de saf kırmızı koyu (1), saf sarı açık (0) sayılır.'''
         m = _symbol(21)
         over = {'D': (255, 0, 0), 'L': (255, 255, 0)}
         self.assertEqual(png_to_matrix(_image(m, 2, 2, 8, over=over)), m)
 
     def test_palette_bit_depths_1_2_4_8(self):
-        """Paletli PNG 1, 2, 4 ve 8 bit derinliklerde doğru matrisi verir."""
+        '''Paletli PNG 1, 2, 4 ve 8 bit derinliklerde doğru matrisi verir.'''
         m = _symbol(21)
         for depth in (1, 2, 4, 8):
             with self.subTest(depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, 3, depth)), m)
 
     def test_gray_alpha_bit_depths_8_and_16(self):
-        """Gri+alfa PNG 8 ve 16 bit derinliklerde doğru matrisi verir."""
+        '''Gri+alfa PNG 8 ve 16 bit derinliklerde doğru matrisi verir.'''
         m = _symbol(21)
         for depth in (8, 16):
             with self.subTest(depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, 4, depth)), m)
 
     def test_rgba_bit_depths_8_and_16(self):
-        """RGBA PNG 8 ve 16 bit derinliklerde doğru matrisi verir."""
+        '''RGBA PNG 8 ve 16 bit derinliklerde doğru matrisi verir.'''
         m = _symbol(21)
         for depth in (8, 16):
             with self.subTest(depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, 6, depth)), m)
 
     def test_fully_transparent_pixel_is_light(self):
-        """Tamamen saydam (alfa 0) piksel açık sayılır: koyu renkli olsa bile sonuçta 0 olur (palet, gri+alfa, RGBA)."""
+        '''Tamamen saydam (alfa 0) piksel açık sayılır: koyu renkli olsa bile sonuçta 0 olur (palet, gri+alfa, RGBA).'''
         m = _symbol(21)
         cells = _transparent_cells(m)
         self.assertTrue(cells)
@@ -293,6 +308,66 @@ class QrImageTests(unittest.TestCase):
         for ctype, depth in ((3, 2), (3, 4), (3, 8), (4, 8), (4, 16), (6, 8), (6, 16)):
             with self.subTest(ctype=ctype, depth=depth):
                 self.assertEqual(png_to_matrix(_image(m, 2, ctype, depth, transparent=cells)), expected)
+
+    def test_path_str_decodes_file_content(self):
+        '''Dosya yolu (str) verildiğinde dosya okunur ve içeriği bellekteki PNG ile aynı matrisi verir.'''
+        m = _symbol(21)
+        path = _write('str', _image(m, 2, 0, 8))
+        self.assertEqual(png_to_matrix(path), m)
+
+    def test_path_pathlike_decodes_file_content(self):
+        '''os.PathLike gibi (__fspath__ ile) nesne verildiğinde dosya okunur ve aynı matris döner.'''
+        m = _symbol(25)
+        path = _write('pathlike', _image(m, 3, 0, 8))
+        self.assertEqual(png_to_matrix(_Path(path)), m)
+
+    def test_file_and_memory_inputs_give_same_matrix(self):
+        '''Aynı PNG dosya yoluyla ve bayt olarak verildiğinde sonuç aynıdır (RGB görüntü dahil).'''
+        m = _symbol(21)
+        png = _image(m, 2, 2, 8)
+        path = _write('rgb', png)
+        self.assertEqual(png_to_matrix(path), png_to_matrix(png))
+
+    def test_missing_path_raises_valueerror(self):
+        '''Var olmayan dosya yolu verildiğinde ValueError verilir.'''
+        with self.assertRaises(ValueError):
+            png_to_matrix('/tmp/qr_feature_missing_404_xyz.png')
+
+    def test_directory_path_raises_valueerror(self):
+        '''Okunamayan yol (dizin '/tmp') verildiğinde ValueError verilir.'''
+        with self.assertRaises(ValueError):
+            png_to_matrix('/tmp')
+
+    def test_file_with_non_png_raises_valueerror(self):
+        '''Dosya içeriği PNG değilse (metin) ValueError verilir.'''
+        path = _write('text', b'hello world')
+        with self.assertRaises(ValueError):
+            png_to_matrix(path)
+
+    def test_file_without_symbol_raises_valueerror(self):
+        '''Dosyadaki PNG'de QR sembolü yoksa ValueError verilir.'''
+        path = _write('blank', _png(40, 40, 0, 8, [[255] * 40 for _ in range(40)]))
+        with self.assertRaises(ValueError):
+            png_to_matrix(path)
+
+    def test_bytearray_and_memoryview_decode_as_before(self):
+        '''bytearray ve memoryview girdileri bayt girdisi gibi aynı matrisi verir.'''
+        m = _symbol(21)
+        png = _image(m, 2, 0, 8)
+        self.assertEqual(png_to_matrix(bytearray(png)), m)
+        self.assertEqual(png_to_matrix(memoryview(png)), m)
+
+    def test_other_input_types_raise_valueerror(self):
+        '''bytes, bytearray, memoryview, str ve os.PathLike dışındaki türler (int, float, None, liste, sözlük) ValueError verir.'''
+        for data in (5, 1.5, None, [1, 2], {}):
+            with self.subTest(data=data):
+                with self.assertRaises(ValueError):
+                    png_to_matrix(data)
+
+    def test_str_that_is_not_a_path_raises_valueerror(self):
+        '''Dosya olmayan, PNG metni içeren bir str girdi ValueError verir.'''
+        with self.assertRaises(ValueError):
+            png_to_matrix('PNG text that is not a file name')
 
 
 if __name__ == '__main__':
