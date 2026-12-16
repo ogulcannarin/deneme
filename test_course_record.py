@@ -176,7 +176,7 @@ class CourseRepoTests(unittest.TestCase):
                     CourseRepo.restore(text)
 
     def test_restore_rejects_wrong_structure(self):
-        'Eksik, fazla anahtar, yanlis tip veya liste olmayan courses/students ValueError verir.'
+        'Yanlis yapi ValueError verir: ust nesne tam olarak courses anahtarini icermeli; ders ogesi nesne ve tam olarak code,title,seats,students; seats tam sayi; students metin listesi.'
         cases = [
             '[]',
             json.dumps({}),
@@ -364,3 +364,101 @@ class CourseServiceTests(unittest.TestCase):
         'Olmayan ders icin free_seats KeyError verir.'
         with self.assertRaises(KeyError):
             self.svc.free_seats('XXX000')
+
+    def test_transfer_moves_student(self):
+        'transfer ogrenciyi from_code dersinden cikarir ve to_code dersine ekler.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        self.svc.enroll('MAT101', 'Ali')
+        self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('MAT101'), [])
+        self.assertEqual(self.repo.students('ABC123'), ['Ali'])
+
+    def test_transfer_returns_none(self):
+        'transfer basarili olursa None dondurur.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        self.svc.enroll('MAT101', 'Ali')
+        self.assertIsNone(self.svc.transfer('Ali', 'MAT101', 'ABC123'))
+
+    def test_transfer_missing_from_code_keyerror(self):
+        'from_code dersi yoksa transfer KeyError verir.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        with self.assertRaises(KeyError):
+            self.svc.transfer('Ali', 'XXX000', 'ABC123')
+
+    def test_transfer_missing_to_code_keyerror(self):
+        'to_code dersi yoksa transfer KeyError verir ve from_code kaydi degismez.'
+        self.svc.enroll('MAT101', 'Ali')
+        with self.assertRaises(KeyError):
+            self.svc.transfer('Ali', 'MAT101', 'XXX000')
+        self.assertEqual(self.repo.students('MAT101'), ['Ali'])
+
+    def test_transfer_unknown_code_checked_first(self):
+        'Ders kodu yoksa, ogrenci from_code dersinde olmasa bile transfer KeyError verir.'
+        self.svc.enroll('MAT101', 'Zeynep')
+        with self.assertRaises(KeyError):
+            self.svc.transfer('Ali', 'MAT101', 'XXX000')
+        self.assertEqual(self.repo.students('MAT101'), ['Zeynep'])
+
+    def test_transfer_student_not_enrolled_valueerror(self):
+        'Ogrenci from_code dersinde degilse transfer ValueError verir ve iki ders degismez.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        self.svc.enroll('MAT101', 'Zeynep')
+        with self.assertRaises(ValueError):
+            self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('MAT101'), ['Zeynep'])
+        self.assertEqual(self.repo.students('ABC123'), [])
+
+    def test_transfer_already_in_target_valueerror(self):
+        'Ogrenci zaten to_code dersindeyse transfer ValueError verir ve iki ders degismez.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        self.svc.enroll('MAT101', 'Ali')
+        self.svc.enroll('ABC123', 'Ali')
+        with self.assertRaises(ValueError):
+            self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('MAT101'), ['Ali'])
+        self.assertEqual(self.repo.students('ABC123'), ['Ali'])
+
+    def test_transfer_same_code_valueerror(self):
+        'from_code ve to_code ayni ise transfer ValueError verir ve kayit degismez.'
+        self.svc.enroll('MAT101', 'Ali')
+        with self.assertRaises(ValueError):
+            self.svc.transfer('Ali', 'MAT101', 'MAT101')
+        self.assertEqual(self.repo.students('MAT101'), ['Ali'])
+
+    def test_transfer_full_target_valueerror(self):
+        'to_code dolu ise transfer ValueError verir ve iki ders degismez.'
+        self.svc.open_course('ABC123', 'Algebra', 1)
+        self.svc.enroll('ABC123', 'Zeynep')
+        self.svc.enroll('MAT101', 'Ali')
+        with self.assertRaises(ValueError):
+            self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('MAT101'), ['Ali'])
+        self.assertEqual(self.repo.students('ABC123'), ['Zeynep'])
+
+    def test_transfer_fills_last_seat(self):
+        'to_code dersinde tam bir bos koltuk varsa transfer kabul edilir ve kontenjan dolar.'
+        self.svc.open_course('ABC123', 'Algebra', 2)
+        self.svc.enroll('ABC123', 'Zeynep')
+        self.svc.enroll('MAT101', 'Ali')
+        self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('ABC123'), ['Ali', 'Zeynep'])
+        self.assertEqual(self.svc.free_seats('ABC123'), 0)
+
+    def test_transfer_ignores_course_limit(self):
+        'Ogrenci zaten 3 dersteyken transfer yapabilir; ders sayisi 3 kalir.'
+        for code in ['AAA001', 'AAA002', 'AAA003', 'AAA004']:
+            self.svc.open_course(code, 'Course', 30)
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Ali')
+        self.svc.transfer('Ali', 'AAA001', 'AAA004')
+        self.assertEqual(self.svc.schedule('Ali'), ['AAA002', 'AAA003', 'AAA004'])
+        self.assertEqual(len(self.svc.schedule('Ali')), 3)
+
+    def test_transfer_leaves_other_courses_unchanged(self):
+        'transfer, from_code ve to_code disindaki derslerin ogrenci listelerini degistirmez.'
+        self.svc.open_course('ABC123', 'Algebra', 30)
+        self.svc.open_course('AAA001', 'Course', 30)
+        self.svc.enroll('AAA001', 'Mert')
+        self.svc.enroll('MAT101', 'Ali')
+        self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('AAA001'), ['Mert'])

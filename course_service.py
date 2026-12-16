@@ -40,3 +40,20 @@ class CourseService:
     def free_seats(self, code: str) -> int:
         course = self.repo.get(code)
         return course.seats - len(self.repo.students(code))
+
+    def transfer(self, student: str, from_code: str, to_code: str) -> None:
+        from_roster = self.repo.students(from_code)
+        to_roster = self.repo.students(to_code)
+        if from_code == to_code:
+            raise ValueError('from_code and to_code must differ')
+        if student not in from_roster:
+            raise ValueError('student is not enrolled in from_code course')
+        if student in to_roster:
+            raise ValueError('student is already enrolled in to_code course')
+        to_course = self.repo.get(to_code)
+        if len(to_roster) >= to_course.seats:
+            raise ValueError('to_code course is full')
+        new_from = [name for name in from_roster if name != student]
+        new_to = to_roster + [student]
+        self.repo.set_students(from_code, new_from)
+        self.repo.set_students(to_code, new_to)
