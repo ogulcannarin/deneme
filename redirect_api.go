@@ -44,21 +44,23 @@ func HandleRedirect(s *RedirectService, method, path string, body map[string]str
 		return 302, map[string]any{"location": url}
 
 	case method == "GET" && len(parts) == 3 && parts[2] == "stats":
-		url, err := s.URL(parts[1])
+		code := parts[1]
+		url, err := s.URL(code)
 		if err != nil {
 			return 404, errBody(err.Error())
 		}
-		hits, err := s.Hits(parts[1])
+		hits, err := s.Hits(code)
 		if err != nil {
 			return 404, errBody(err.Error())
 		}
-		return 200, map[string]any{"url": url, "hits": hits}
+		return 200, map[string]any{"code": code, "url": url, "hits": hits}
 
 	case method == "DELETE" && len(parts) == 2:
-		if err := s.Remove(parts[1]); err != nil {
+		code := parts[1]
+		if err := s.Remove(code); err != nil {
 			return 404, errBody(err.Error())
 		}
-		return 204, map[string]any{}
+		return 200, map[string]any{"deleted": code}
 	}
 
 	return 404, errBody("yol bulunamadı")
