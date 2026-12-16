@@ -99,12 +99,12 @@ class CartDiscountTests(unittest.TestCase):
             cart.apply_discount(101)
 
     def test_yeni_indirim_eskisinin_yerine_gecer(self):
-        'Yeni indirim öncekinin yerine geçer: önce %10, sonra %50 uygulanınca 100.00 toplam 50.00 olmalı.'
+        'Yeni indirim öncekinin yerine geçmez, bileşik uygulanır: önce %10, sonra %50 uygulanınca 100.00 toplam 45.00 olmalı.'
         cart = Cart()
         cart.add_item('elma', 1, Decimal('100.00'))
         cart.apply_discount(10)
         cart.apply_discount(50)
-        self.assertEqual(cart.total(), Decimal('50.00'))
+        self.assertEqual(cart.total(), Decimal('45.00'))
 
     def test_toplam_iki_basamaga_yuvarlanir(self):
         'Toplam 2 ondalık basamağa yarım yukarı (ROUND_HALF_UP) yuvarlanır: 0.99 - %10 = 0.891 -> 0.89; 0.05 - %50 = 0.025 -> 0.03.'
@@ -116,6 +116,60 @@ class CartDiscountTests(unittest.TestCase):
         cart2.add_item('b', 1, Decimal('0.05'))
         cart2.apply_discount(50)
         self.assertEqual(cart2.total(), Decimal('0.03'))
+
+
+class CartCompoundingTests(unittest.TestCase):
+    def test_bilesik_indirim_toplami(self):
+        'Indirimler art arda uygulanır: 100.00 toplamda önce %10, sonra %20 indirim total() Decimal(\'72.00\') olmalı (100 x 0.90 x 0.80).'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('100.00'))
+        cart.apply_discount(10)
+        cart.apply_discount(20)
+        self.assertEqual(cart.total(), Decimal('72.00'))
+
+    def test_bilesik_indirim_yuzdesi(self):
+        'discount_percent iki indirimin toplam etkisini Decimal olarak verir: önce %10 sonra %20 için Decimal(\'28\') olmalı.'
+        cart = Cart()
+        cart.apply_discount(10)
+        cart.apply_discount(20)
+        self.assertEqual(cart.discount_percent, Decimal('28'))
+
+    def test_indirim_yok_yuzde_none(self):
+        'Hiç indirim uygulanmadığında discount_percent None olmalı; ürün eklemek bunu değiştirmez.'
+        cart = Cart()
+        self.assertIsNone(cart.discount_percent)
+        cart.add_item('elma', 1, Decimal('5.00'))
+        self.assertIsNone(cart.discount_percent)
+
+    def test_uc_indirim_birlesir(self):
+        'Üç indirim birleşir: 80.00 toplamda üç kez %50 indirim total() Decimal(\'10.00\') ve discount_percent Decimal(\'87.5\') olmalı.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('80.00'))
+        cart.apply_discount(50)
+        cart.apply_discount(50)
+        cart.apply_discount(50)
+        self.assertEqual(cart.total(), Decimal('10.00'))
+        self.assertEqual(cart.discount_percent, Decimal('87.5'))
+
+    def test_gecersiz_indirim_mevcutu_degistirmez(self):
+        'Geçersiz yüzde (101) ValueError fırlatır ve mevcut indirim değişmez: %10 sonrası discount_percent Decimal(\'10\') ve total 90.00 kalır.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('100.00'))
+        cart.apply_discount(10)
+        with self.assertRaises(ValueError):
+            cart.apply_discount(101)
+        self.assertEqual(cart.discount_percent, Decimal('10'))
+        self.assertEqual(cart.total(), Decimal('90.00'))
+
+    def test_clear_discount_tum_indirimleri_siler(self):
+        'clear_discount tüm indirimleri kaldırır: %10 ve %20 sonrası total() ara toplam 100.00 ve discount_percent None olmalı.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('100.00'))
+        cart.apply_discount(10)
+        cart.apply_discount(20)
+        cart.clear_discount()
+        self.assertEqual(cart.total(), Decimal('100.00'))
+        self.assertIsNone(cart.discount_percent)
 
 
 if __name__ == '__main__':
