@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_poll_service.py`, the acceptance suite the task owner approved before any code was written (ts651adf5226ea).
+- Tests: `test_poll_service.py`, the acceptance suite the task owner approved before any code was written (ts0e44932e0ac6).
 - Run: docker sandbox, `python -m unittest -v test_poll_service.py`.
-- Result: 69 passed, 0 failed.
+- Result: 76 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -45,18 +45,24 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_no_option_raises | passed |
 | test_non_numeric_id_404 | passed |
 | test_one_option_raises | passed |
+| test_repeat_closed_poll_keeps_vote | passed |
+| test_repeat_unknown_option_keeps_vote | passed |
+| test_repeat_vote_counted_once | passed |
 | test_results_counts_votes | passed |
 | test_results_unknown_poll_keyerror | passed |
 | test_results_zero_for_no_votes | passed |
 | test_same_voter_other_poll_allowed | passed |
-| test_same_voter_twice_raises | passed |
+| test_same_voter_same_option_unchanged | passed |
+| test_same_voter_twice_replaces | passed |
 | test_two_options_accepted | passed |
 | test_unknown_path_404 | passed |
 | test_vote_body_none_409 | passed |
+| test_vote_change_closed_409 | passed |
+| test_vote_change_invalid_option_409_keeps_vote | passed |
+| test_vote_change_returns_200_results | passed |
 | test_vote_closed_409 | passed |
 | test_vote_closed_poll_raises | passed |
 | test_vote_counts_one_vote | passed |
-| test_vote_duplicate_voter_409 | passed |
 | test_vote_empty_voter_409 | passed |
 | test_vote_empty_voter_raises | passed |
 | test_vote_invalid_option_409 | passed |
@@ -65,6 +71,7 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_vote_missing_poll_before_invalid_option | passed |
 | test_vote_missing_voter_field_409 | passed |
 | test_vote_returns_201_results | passed |
+| test_vote_second_voter_201 | passed |
 | test_vote_unknown_option_raises | passed |
 | test_vote_unknown_poll_keyerror | passed |
 | test_vote_whitespace_voter_201 | passed |

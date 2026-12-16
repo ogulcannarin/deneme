@@ -49,6 +49,7 @@ def _vote(service: PollService, poll_id: int, body: Any) -> tuple[int, dict[str,
     if not isinstance(voter, str) or not isinstance(option, str):
         return _error(409, 'voter and option must be strings')
     try:
+        already_voted = service.has_voted(poll_id, voter)
         service.vote(poll_id, voter, option)
     except KeyError:
         return _error(404, 'poll not found')
@@ -58,7 +59,8 @@ def _vote(service: PollService, poll_id: int, body: Any) -> tuple[int, dict[str,
         results = service.results(poll_id)
     except KeyError:
         return _error(404, 'poll not found')
-    return 201, {'results': results}
+    status = 200 if already_voted else 201
+    return status, {'results': results}
 
 
 def _close(service: PollService, poll_id: int) -> tuple[int, dict[str, Any]]:
