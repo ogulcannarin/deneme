@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Shape, Circle, Rect } from './figure_kinds';
+import { Shape, Circle, Rect, Square } from './figure_kinds';
 import { ShapeRegistry } from './figure_store';
 
 describe('Circle', () => {
@@ -136,5 +136,59 @@ describe('ShapeRegistry', () => {
     reg.add(new Circle('b', 1));
     reg.remove('a');
     expect(reg.totalArea()).toBeCloseTo(Math.PI, 10);
+  });
+});
+
+describe('Square', () => {
+  it('Square alanı kenar*kenar ve çevresi 4*kenar döndürür', () => {
+    const s = new Square('s', 3);
+    expect(s.area()).toBe(9);
+    expect(s.perimeter()).toBe(12);
+  });
+  it('Square adını name üyesinde saklar', () => {
+    expect(new Square('kare', 2).name).toBe('kare');
+  });
+  it('Square kenarı 0 iken RangeError fırlatır', () => {
+    expect(() => new Square('s', 0)).toThrow(RangeError);
+  });
+  it('Square negatif kenarda RangeError fırlatır', () => {
+    expect(() => new Square('s', -1)).toThrow(RangeError);
+  });
+  it('Square boş adla RangeError fırlatır', () => {
+    expect(() => new Square('', 1)).toThrow(RangeError);
+  });
+  it('Square en küçük pozitif kenar 0.001 kabul eder', () => {
+    expect(new Square('s', 0.001).area()).toBeCloseTo(0.000001, 12);
+  });
+  it('Square Shape türü olarak ShapeRegistry e eklenebilir', () => {
+    const shape: Shape = new Square('s', 2);
+    const reg = new ShapeRegistry();
+    reg.add(shape);
+    expect(reg.totalArea()).toBe(4);
+  });
+});
+
+describe('ShapeRegistry.byPerimeter', () => {
+  it('byPerimeter kayıtlı şekilleri çevreye göre artan sırada adlarıyla döndürür', () => {
+    const reg = new ShapeRegistry();
+    reg.add(new Rect('uzun', 5, 1));
+    reg.add(new Circle('d', 1));
+    reg.add(new Square('k', 2));
+    expect(reg.byPerimeter()).toEqual(['d', 'k', 'uzun']);
+  });
+  it('byPerimeter eşit çevrede şekilleri ekleniş sırasıyla döndürür', () => {
+    const reg = new ShapeRegistry();
+    reg.add(new Rect('a', 1, 3));
+    reg.add(new Rect('b', 2, 2));
+    reg.add(new Rect('c', 1, 1));
+    reg.add(new Square('s', 2));
+    expect(reg.byPerimeter()).toEqual(['c', 'a', 'b', 's']);
+  });
+  it('byPerimeter kaldırılan şekli listeye koymaz', () => {
+    const reg = new ShapeRegistry();
+    reg.add(new Rect('x', 1, 2));
+    reg.add(new Rect('y', 1, 1));
+    reg.remove('y');
+    expect(reg.byPerimeter()).toEqual(['x']);
   });
 });
