@@ -92,7 +92,8 @@ func voteSurvey(s *SurveyService, id int, body map[string]string) (int, map[stri
 	if !hasVoter || !hasOpt {
 		return 409, errBody("invalid vote")
 	}
-	if err := s.Vote(id, voter, option); err != nil {
+	replaced, err := s.castVote(id, voter, option)
+	if err != nil {
 		if err == ErrSurveyNotFound {
 			return 404, errBody("survey not found")
 		}
@@ -102,7 +103,11 @@ func voteSurvey(s *SurveyService, id int, body map[string]string) (int, map[stri
 	if err != nil {
 		return 404, errBody("survey not found")
 	}
-	return 201, map[string]any{"results": res}
+	status := 201
+	if replaced {
+		status = 200
+	}
+	return status, map[string]any{"results": res}
 }
 
 func closeSurvey(s *SurveyService, id int) (int, map[string]any) {

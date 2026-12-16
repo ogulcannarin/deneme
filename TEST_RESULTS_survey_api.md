@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `survey_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts370b8b9ffb6b).
+- Tests: `survey_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts32f90f942782).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 57 passed, 0 failed.
+- Result: 64 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -37,9 +37,11 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestPostSurveys > options metni virgülle bölünür ve boşluklar kırpılır: a, b seçenekleri a ve b olur | passed |
 | TestPostVotes > POST votes anket yoksa 404 döndürür | passed |
 | TestPostVotes > POST votes anket yoksa ve gövde boşsa yine 404 döndürür | passed |
-| TestPostVotes > POST votes aynı seçmen ikinci kez oy verirse 409 döndürür | passed |
+| TestPostVotes > POST votes aynı seçmen aynı seçenekle yeniden oy verirse 200 ve results değişmez | passed |
+| TestPostVotes > POST votes aynı seçmen farklı seçenekle yeniden oy verirse 200 ve güncel results döndürür | passed |
 | TestPostVotes > POST votes geçerli oyla 201 ve int tipinde results döndürür | passed |
 | TestPostVotes > POST votes geçersiz seçenekle 409 döndürür | passed |
+| TestPostVotes > POST votes geçersiz seçenekle yeniden oy verirse 409 döner ve ilk oy sayılmaya devam eder | passed |
 | TestPostVotes > POST votes kapalı ankette 409 döndürür | passed |
 | TestPostVotes > POST votes option alanı eksikse 409 döndürür | passed |
 | TestPostVotes > POST votes voter alanı eksikse 409 döndürür | passed |
@@ -52,15 +54,20 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestRouting > sayı olmayan id 404 döndürür | passed |
 | TestRouting > tanınmayan yol 404 döndürür | passed |
 | TestRouting > tanınmayan yöntem 404 döndürür | passed |
+| TestVote > anket kapandıktan sonra oy değiştirilemez ve Vote ErrSurveyRule döner | passed |
 | TestVote > anket yoksa Vote ErrSurveyNotFound döndürür | passed |
 | TestVote > anket yoksa ve seçenek geçersizse Vote yine ErrSurveyNotFound döndürür | passed |
+| TestVote > aynı seçmen aynı seçenek için yeniden oy verirse Vote nil döner ve sonuç değişmez | passed |
 | TestVote > aynı seçmen farklı bir ankette yeniden oy verebilir | passed |
-| TestVote > aynı seçmen ikinci kez oy verirse ErrSurveyRule döner ve sayı 1 kalır | passed |
+| TestVote > aynı seçmen üç kez oy verirse yalnızca son seçeneği sayılır | passed |
+| TestVote > açık ankette aynı seçmen farklı seçenek için yeniden oy verirse Vote nil döner ve eski oy geri alınır | passed |
 | TestVote > açık ankette geçerli seçenek ve yeni seçmen için bir oy sayılır | passed |
 | TestVote > farklı iki seçmenin aynı seçenek için oyları ayrı ayrı sayılır | passed |
 | TestVote > kapalı ankete oy verilirse Vote ErrSurveyRule döndürür | passed |
 | TestVote > seçenek anket içinde yoksa Vote ErrSurveyRule döndürür | passed |
 | TestVote > seçmen boşsa Vote ErrSurveyRule döndürür | passed |
+| TestVote > yeniden oy verirken boş seçmen ErrSurveyRule döner ve sonuç değişmez | passed |
+| TestVote > yeniden oy verirken geçersiz seçenek ErrSurveyRule döner ve ilk oy yerinde kalır | passed |
 | TestWinner > anket yoksa Winner ErrSurveyNotFound döndürür | passed |
 | TestWinner > en yüksek sayıda eşitlik varsa Winner boş metin ve false döner | passed |
 | TestWinner > en çok oy alan seçenek ve true döner | passed |

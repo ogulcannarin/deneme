@@ -140,19 +140,6 @@ func TestVote(t *testing.T) {
 		id := mustCreate(t, s, "Renk?", "a", "b")
 		expectRule(t, s.Vote(id, "", "a"))
 	})
-	t.Run("aynı seçmen ikinci kez oy verirse ErrSurveyRule döner ve sayı 1 kalır", func(t *testing.T) {
-		s := product.NewSurveyService()
-		id := mustCreate(t, s, "Renk?", "a", "b")
-		mustVote(t, s, id, "ali", "a")
-		expectRule(t, s.Vote(id, "ali", "b"))
-		res, err := s.Results(id)
-		if err != nil {
-			t.Fatalf("Results error: %v", err)
-		}
-		if res["a"] != 1 || res["b"] != 0 {
-			t.Errorf("results = %v, want a=1 b=0", res)
-		}
-	})
 	t.Run("kapalı ankete oy verilirse Vote ErrSurveyRule döndürür", func(t *testing.T) {
 		s := product.NewSurveyService()
 		id := mustCreate(t, s, "Renk?", "a", "b")
@@ -181,6 +168,93 @@ func TestVote(t *testing.T) {
 		mustVote(t, s, id1, "ali", "a")
 		if err := s.Vote(id2, "ali", "a"); err != nil {
 			t.Errorf("second survey vote error: %v", err)
+		}
+	})
+	t.Run("açık ankette aynı seçmen farklı seçenek için yeniden oy verirse Vote nil döner ve eski oy geri alınır", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		if err := s.Vote(id, "ali", "b"); err != nil {
+			t.Fatalf("re-vote error: %v, want nil", err)
+		}
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 0 || res["b"] != 1 {
+			t.Errorf("results = %v, want a=0 b=1", res)
+		}
+	})
+	t.Run("aynı seçmen aynı seçenek için yeniden oy verirse Vote nil döner ve sonuç değişmez", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		if err := s.Vote(id, "ali", "a"); err != nil {
+			t.Fatalf("re-vote error: %v, want nil", err)
+		}
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
+		}
+	})
+	t.Run("aynı seçmen üç kez oy verirse yalnızca son seçeneği sayılır", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		mustVote(t, s, id, "ali", "b")
+		mustVote(t, s, id, "ali", "a")
+		mustVote(t, s, id, "veli", "b")
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 1 {
+			t.Errorf("results = %v, want a=1 b=1", res)
+		}
+	})
+	t.Run("yeniden oy verirken geçersiz seçenek ErrSurveyRule döner ve ilk oy yerinde kalır", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		expectRule(t, s.Vote(id, "ali", "z"))
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
+		}
+	})
+	t.Run("yeniden oy verirken boş seçmen ErrSurveyRule döner ve sonuç değişmez", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		expectRule(t, s.Vote(id, "", "b"))
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
+		}
+	})
+	t.Run("anket kapandıktan sonra oy değiştirilemez ve Vote ErrSurveyRule döner", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		mustVote(t, s, id, "ali", "a")
+		if err := s.Close(id); err != nil {
+			t.Fatalf("Close error: %v", err)
+		}
+		expectRule(t, s.Vote(id, "ali", "b"))
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
 		}
 	})
 }
@@ -451,15 +525,6 @@ func TestPostVotes(t *testing.T) {
 		code, _ := product.HandleSurvey(s, "POST", fmt.Sprintf("/surveys/%d/votes", id), map[string]string{"voter": "ali"})
 		expectCode(t, code, 409)
 	})
-	t.Run("POST votes aynı seçmen ikinci kez oy verirse 409 döndürür", func(t *testing.T) {
-		s := product.NewSurveyService()
-		id := mustCreate(t, s, "Renk?", "a", "b")
-		path := fmt.Sprintf("/surveys/%d/votes", id)
-		code1, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "a"})
-		expectCode(t, code1, 201)
-		code2, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "b"})
-		expectCode(t, code2, 409)
-	})
 	t.Run("POST votes kapalı ankette 409 döndürür", func(t *testing.T) {
 		s := product.NewSurveyService()
 		id := mustCreate(t, s, "Renk?", "a", "b")
@@ -468,6 +533,54 @@ func TestPostVotes(t *testing.T) {
 		}
 		code, _ := product.HandleSurvey(s, "POST", fmt.Sprintf("/surveys/%d/votes", id), map[string]string{"voter": "ali", "option": "a"})
 		expectCode(t, code, 409)
+	})
+	t.Run("POST votes aynı seçmen farklı seçenekle yeniden oy verirse 200 ve güncel results döndürür", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		path := fmt.Sprintf("/surveys/%d/votes", id)
+		code1, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "a"})
+		expectCode(t, code1, 201)
+		code2, body := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "b"})
+		expectCode(t, code2, 200)
+		res, ok := body["results"].(map[string]int)
+		if !ok {
+			t.Fatalf("results = %v (%T), want map[string]int", body["results"], body["results"])
+		}
+		if res["a"] != 0 || res["b"] != 1 {
+			t.Errorf("results = %v, want a=0 b=1", res)
+		}
+	})
+	t.Run("POST votes aynı seçmen aynı seçenekle yeniden oy verirse 200 ve results değişmez", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		path := fmt.Sprintf("/surveys/%d/votes", id)
+		code1, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "a"})
+		expectCode(t, code1, 201)
+		code2, body := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "a"})
+		expectCode(t, code2, 200)
+		res, ok := body["results"].(map[string]int)
+		if !ok {
+			t.Fatalf("results = %v (%T), want map[string]int", body["results"], body["results"])
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
+		}
+	})
+	t.Run("POST votes geçersiz seçenekle yeniden oy verirse 409 döner ve ilk oy sayılmaya devam eder", func(t *testing.T) {
+		s := product.NewSurveyService()
+		id := mustCreate(t, s, "Renk?", "a", "b")
+		path := fmt.Sprintf("/surveys/%d/votes", id)
+		code1, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "a"})
+		expectCode(t, code1, 201)
+		code2, _ := product.HandleSurvey(s, "POST", path, map[string]string{"voter": "ali", "option": "z"})
+		expectCode(t, code2, 409)
+		res, err := s.Results(id)
+		if err != nil {
+			t.Fatalf("Results error: %v", err)
+		}
+		if res["a"] != 1 || res["b"] != 0 {
+			t.Errorf("results = %v, want a=1 b=0", res)
+		}
 	})
 }
 
