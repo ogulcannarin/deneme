@@ -17,6 +17,18 @@ class Gradebook:
             raise KeyError(student)
         return round(sum(scores) / len(scores), 2)
 
+    def letter_grade(self, student: str) -> str:
+        value = self.average(student)
+        if value >= 90:
+            return 'A'
+        if value >= 80:
+            return 'B'
+        if value >= 70:
+            return 'C'
+        if value >= 60:
+            return 'D'
+        return 'F'
+
     def top(self, n: int) -> list[tuple[str, float]]:
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ValueError('n must be an integer >= 1')
