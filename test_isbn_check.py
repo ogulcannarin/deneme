@@ -1,5 +1,5 @@
 import unittest
-from isbn_check import is_valid_isbn13
+from isbn_check import is_valid_isbn13, check_digit
 
 
 class IsbnCheckTest(unittest.TestCase):
@@ -56,8 +56,8 @@ class IsbnCheckTest(unittest.TestCase):
         self.assertIs(is_valid_isbn13('97803064061X7'), False)
 
     def test_bosluk_iceren_kod_gecersiz(self):
-        '''Sonunda boşluk bulunan "9780306406157 " için False döner; boşluk tire değildir.'''
-        self.assertIs(is_valid_isbn13('9780306406157 '), False)
+        '''Sonunda boşluk bulunan "9780306406157 " için True döner; boşluk yok sayılır.'''
+        self.assertIs(is_valid_isbn13('9780306406157 '), True)
 
     def test_arapca_rakam_gecersiz(self):
         '''Son hanesi ASCII olmayan rakam (U+0667) olan kod için False döner; yalnız 0-9 kabul edilir.'''
@@ -75,6 +75,75 @@ class IsbnCheckTest(unittest.TestCase):
         for value in ['', '-', 'abc', '0' * 50, '\n', None, 0, 1.5]:
             result = is_valid_isbn13(value)
             self.assertIsInstance(result, bool)
+
+    def test_bosluk_her_konumda_yok_sayilir(self):
+        '''Boşluklar her konumda yok sayılır: "978 0 306 40615 7" True döner.'''
+        self.assertIs(is_valid_isbn13('978 0 306 40615 7'), True)
+
+    def test_bosluk_ve_tire_birlikte_yok_sayilir(self):
+        '''Baştaki ve sondaki boşluklarla birlikte tireler de yok sayılır: " 978-0 306-40615-7 " True döner.'''
+        self.assertIs(is_valid_isbn13(' 978-0 306-40615-7 '), True)
+
+    def test_yanlis_saglama_bosluklu_gecersiz(self):
+        '''Boşluklu ama yanlış sağlama hanesi olan "978 0 306 40615 6" False döner.'''
+        self.assertIs(is_valid_isbn13('978 0 306 40615 6'), False)
+
+    def test_tab_gecersiz(self):
+        '''Sekme (tab) karakteri yok sayılmaz: "978030640615" ile "7" arasına tab konunca False döner.'''
+        self.assertIs(is_valid_isbn13('978030640615\t7'), False)
+
+    def test_yeni_satir_gecersiz(self):
+        '''Sonunda satır sonu karakteri bulunan "9780306406157" kodu False döner.'''
+        self.assertIs(is_valid_isbn13('9780306406157\n'), False)
+
+    def test_check_digit_ornek(self):
+        '''check_digit("978030640615") 7 döner.'''
+        self.assertEqual(check_digit('978030640615'), 7)
+
+    def test_check_digit_sifir_sonucu(self):
+        '''check_digit("000000000000") 0 döner (ağırlıklı toplam 0).'''
+        self.assertEqual(check_digit('000000000000'), 0)
+
+    def test_check_digit_dokuz_sonucu(self):
+        '''check_digit("100000000000") 9 döner (ağırlıklı toplam 1, 10 - 1 = 9).'''
+        self.assertEqual(check_digit('100000000000'), 9)
+
+    def test_check_digit_tam_sayi_doner(self):
+        '''check_digit sonucu 0 ile 9 arasında bir int tir.'''
+        result = check_digit('978030640615')
+        self.assertIsInstance(result, int)
+        self.assertTrue(0 <= result <= 9)
+
+    def test_check_digit_kisa_girdi_hata(self):
+        '''11 rakamlı girdi check_digit için ValueError fırlatır.'''
+        with self.assertRaises(ValueError):
+            check_digit('97803064061')
+
+    def test_check_digit_uzun_girdi_hata(self):
+        '''13 rakamlı girdi check_digit için ValueError fırlatır.'''
+        with self.assertRaises(ValueError):
+            check_digit('9780306406157')
+
+    def test_check_digit_bos_girdi_hata(self):
+        '''Boş metin check_digit için ValueError fırlatır.'''
+        with self.assertRaises(ValueError):
+            check_digit('')
+
+    def test_check_digit_harf_hata(self):
+        '''Harf içeren 12 karakterli girdi check_digit için ValueError fırlatır.'''
+        with self.assertRaises(ValueError):
+            check_digit('97803064061X')
+
+    def test_check_digit_arapca_rakam_hata(self):
+        '''ASCII olmayan rakam (U+0667) içeren 12 karakterli girdi check_digit için ValueError fırlatır.'''
+        with self.assertRaises(ValueError):
+            check_digit('97803064061\u0667')
+
+    def test_check_digit_round_trip(self):
+        '''Her geçerli 12 rakamlı p için is_valid_isbn13(p + str(check_digit(p))) True döner.'''
+        for prefix in ['978030640615', '000000000000', '100000000000', '978013468599', '123456789012']:
+            code = prefix + str(check_digit(prefix))
+            self.assertIs(is_valid_isbn13(code), True)
 
 
 if __name__ == '__main__':
