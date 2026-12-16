@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `vote_api.test.ts`, the acceptance suite the task owner approved before any code was written (ts68f12e076351).
+- Tests: `vote_api.test.ts`, the acceptance suite the task owner approved before any code was written (tscecb6320454c).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 40 passed, 0 failed.
+- Result: 51 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -25,10 +25,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | VoteService > results olmayan anket için NotFoundError fırlatır | passed |
 | VoteService > results oy almayan seçenekleri 0 olarak listeler | passed |
 | VoteService > vote anketin seçeneği olmayan bir seçenek için RangeError fırlatır | passed |
-| VoteService > vote aynı seçmen aynı ankete ikinci kez oy verirse RangeError fırlatır ve sayım değişmez | passed |
+| VoteService > vote aynı seçmen aynı seçeneğe yeniden oy verirse sayım değişmez | passed |
+| VoteService > vote aynı seçmen farklı bir seçeneğe yeniden oy verirse hata fırlatmaz, eski oyu geri alır ve yeni seçeneğ | passed |
+| VoteService > vote aynı seçmen oyunu değiştirdikten sonra tekrar değiştirebilir | passed |
+| VoteService > vote bir seçmenin oy değişikliği diğer seçmenlerin oylarını etkilemez | passed |
 | VoteService > vote boş veya boşluktan oluşan seçmen adıyla RangeError fırlatır | passed |
+| VoteService > vote ilk oyda true, aynı seçmenin sonraki oyunda false döndürür | passed |
+| VoteService > vote kapalı anket: oy değiştirme RangeError fırlatır ve sayım değişmez | passed |
 | VoteService > vote kapalı bir ankete RangeError fırlatır | passed |
 | VoteService > vote olmayan anket için NotFoundError fırlatır | passed |
+| VoteService > vote oy değiştirirken bilinmeyen seçenek RangeError fırlatır ve eski oy korunur | passed |
 | VoteService > vote oyu kaydeder ve results o seçeneğin sayısını artırır | passed |
 | VoteService > winner en yüksek oyda eşitlik varsa null döndürür | passed |
 | VoteService > winner en çok oy alan seçeneği döndürür | passed |
@@ -43,9 +49,14 @@ Written by the delivery server from the recorded test run, not by the coding age
 | handle > POST /polls/<id>/close en çok oy alan seçeneği winner olarak döndürür | passed |
 | handle > POST /polls/<id>/close olmayan anket için 404 döndürür | passed |
 | handle > POST /polls/<id>/close sonrası oy verme 409 ile reddedilir | passed |
+| handle > POST /polls/<id>/votes aynı seçeneğe yeniden oy verirse 200 ve değişmeyen { results } döndürür | passed |
 | handle > POST /polls/<id>/votes eksik veya yanlış tipte alanla 409 döndürür | passed |
 | handle > POST /polls/<id>/votes geçerli oyda 201 ve güncel { results } döndürür | passed |
 | handle > POST /polls/<id>/votes geçersiz oyda 409 döndürür | passed |
+| handle > POST /polls/<id>/votes ilk oyda 201 döndürür, oy değişikliğinde 200 döndürür | passed |
+| handle > POST /polls/<id>/votes kapalı anket için oy değişikliği 409 döndürür ve sayım değişmez | passed |
 | handle > POST /polls/<id>/votes olmayan anket için 404 döndürür | passed |
+| handle > POST /polls/<id>/votes oy değişikliğinde 200 ve güncel { results } döndürür | passed |
+| handle > POST /polls/<id>/votes oy değişikliğinde bilinmeyen seçenek 409 döndürür ve eski oy korunur | passed |
 | handle > bilinmeyen yöntem, yol veya sayısal olmayan kimlik 404 döndürür | passed |
 | handle > her hata yanıtının gövdesi yalnızca error metin alanı içerir | passed |
