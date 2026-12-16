@@ -10,6 +10,7 @@ from library_api import create_app
 DAY0 = datetime.date(2024, 1, 1)
 DAY14 = datetime.date(2024, 1, 15)
 DAY17 = datetime.date(2024, 1, 18)
+DAY28 = datetime.date(2024, 1, 29)
 
 
 def new_path():
@@ -218,6 +219,71 @@ class ServiceTests(unittest.TestCase):
         m = self.s.register_member('Ali')
         self.assertEqual(self.s.get_member(m.id).name, 'Ali')
 
+    def test_renew_adds_period_to_old_due_date(self):
+        'renew_loan(loan_id, renew_date): aktif ödüncün due_date değeri eski due_date + LOAN_PERIOD_DAYS (14) olur; loan_date 2024-01-01, renew_date 2024-01-10 ise due_date 2024-01-29, status active kalır.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        r = self.s.renew_loan(loan.id, datetime.date(2024, 1, 10))
+        self.assertEqual(r.id, loan.id)
+        self.assertEqual(r.status, 'active')
+        self.assertEqual(r.due_date, DAY28)
+
+    def test_renew_persists_due_date(self):
+        'renew_loan sonrası loans_for_member ödüncün due_date değerini 2024-01-29 olarak gösterir.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        self.s.renew_loan(loan.id, DAY0)
+        self.assertEqual(self.s.loans_for_member(m.id)[0].due_date, DAY28)
+
+    def test_renew_on_due_date_allowed(self):
+        'renew_loan renew_date vade gününe eşitken kabul edilir ve due_date 2024-01-15 + 14 = 2024-01-29 olur.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        r = self.s.renew_loan(loan.id, DAY14)
+        self.assertEqual(r.due_date, DAY28)
+
+    def test_renew_after_due_date_conflicts(self):
+        'renew_loan renew_date vade gününden (2024-01-15) bir gün sonra ise RuntimeError verir ve due_date 2024-01-15 olarak kalır.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        with self.assertRaises(RuntimeError):
+            self.s.renew_loan(loan.id, datetime.date(2024, 1, 16))
+        self.assertEqual(self.s.loans_for_member(m.id)[0].due_date, DAY14)
+
+    def test_renew_unknown_loan_key_error(self):
+        'renew_loan bilinmeyen loan_id 999 ile KeyError verir.'
+        with self.assertRaises(KeyError):
+            self.s.renew_loan(999, DAY0)
+
+    def test_renew_returned_loan_conflicts(self):
+        'renew_loan iade edilmiş bir ödünçte RuntimeError verir.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        self.s.return_loan(loan.id, DAY0)
+        with self.assertRaises(RuntimeError):
+            self.s.renew_loan(loan.id, DAY0)
+
+    def test_renew_before_loan_date_value_error(self):
+        'renew_loan renew_date ödünç tarihinden (2024-01-01) bir gün önce ise ValueError verir.'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        with self.assertRaises(ValueError):
+            self.s.renew_loan(loan.id, datetime.date(2023, 12, 31))
+
+    def test_renew_many_times_each_adds_period(self):
+        'Aynı ödünç renew_loan ile üç kez uzatılır: due_date sırasıyla 2024-01-29, 2024-02-12, 2024-02-26 olur (her seferinde +14).'
+        b = self.s.add_book('A', 'B', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        dues = [self.s.renew_loan(loan.id, DAY0).due_date for _ in range(3)]
+        self.assertEqual(dues, [datetime.date(2024, 1, 29), datetime.date(2024, 2, 12), datetime.date(2024, 2, 26)])
+
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -317,6 +383,32 @@ class ApiTests(unittest.TestCase):
         spec = self.c.get('/openapi.json')
         self.assertEqual(spec.status_code, 200)
         self.assertIn('/books', spec.json()['paths'])
+
+    def test_renew_route_returns_updated_loan(self):
+        'POST /loans/{id}/renew, gövde {"renew_date": "2024-01-10"} ile 200 döner; güncel ödünçte due_date 2024-01-29 ve status active olur.'
+        c = self.c
+        bid = self.add_book()
+        mid = self.add_member()
+        loan = c.post('/loans', json={'member_id': mid, 'book_id': bid, 'loan_date': '2024-01-01'}).json()
+        r = c.post('/loans/%d/renew' % loan['id'], json={'renew_date': '2024-01-10'})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body['id'], loan['id'])
+        self.assertEqual(body['status'], 'active')
+        self.assertEqual(body['due_date'], '2024-01-29')
+
+    def test_renew_route_error_statuses(self):
+        'POST /loans/999/renew (renew_date 2024-01-10) 404; iade edilmiş ödünç 409; vadesi geçmiş ödünç (renew_date 2024-01-20) 409; renew_date 2023-12-31 (ödünç tarihinden önce) 422 döner.'
+        c = self.c
+        bid = self.add_book()
+        mid = self.add_member()
+        self.assertEqual(c.post('/loans/999/renew', json={'renew_date': '2024-01-10'}).status_code, 404)
+        loan = c.post('/loans', json={'member_id': mid, 'book_id': bid, 'loan_date': '2024-01-01'}).json()
+        path = '/loans/%d/renew' % loan['id']
+        self.assertEqual(c.post(path, json={'renew_date': '2024-01-20'}).status_code, 409)
+        self.assertEqual(c.post(path, json={'renew_date': '2023-12-31'}).status_code, 422)
+        c.post('/loans/%d/return' % loan['id'], json={'return_date': '2024-01-01'})
+        self.assertEqual(c.post(path, json={'renew_date': '2024-01-05'}).status_code, 409)
 
 
 if __name__ == '__main__':
