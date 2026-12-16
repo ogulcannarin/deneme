@@ -6,8 +6,9 @@ export class Spend {
   readonly day: string;
   readonly category: string;
   readonly cents: number;
+  readonly note: string;
 
-  constructor(id: number, day: string, category: string, cents: number) {
+  constructor(id: number, day: string, category: string, cents: number, note: string = "") {
     if (!Number.isInteger(id) || id < 1) {
       throw new RangeError("id must be an integer >= 1");
     }
@@ -20,9 +21,13 @@ export class Spend {
     if (!Number.isInteger(cents) || cents < 1) {
       throw new RangeError("cents must be an integer >= 1");
     }
+    if (typeof note !== "string" || note.includes(",") || note.includes("\n") || note.includes("\r")) {
+      throw new RangeError("note must not contain a comma or a line break");
+    }
     this.id = id;
     this.day = day;
     this.category = category;
     this.cents = cents;
+    this.note = note;
   }
 }

@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `spend_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts6e403b51b609).
+- Tests: `spend_record.test.ts`, the acceptance suite the task owner approved before any code was written (tsce138f5ec5bf).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 33 passed, 0 failed.
+- Result: 49 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -18,19 +18,32 @@ Written by the delivery server from the recorded test run, not by the coding age
 | Spend > day yılı dört haneli değilse RangeError fırlatır | passed |
 | Spend > id 1 kabul edilir; id 0 ve 1.5 RangeError fırlatır | passed |
 | Spend > kurucu id, day, category ve cents alanlarını aynı adlarla saklar | passed |
+| Spend > kurucu note argümanını salt okunur note alanında aynen saklar | passed |
+| Spend > note satır sonu CR içerirse RangeError fırlatır | passed |
+| Spend > note satır sonu LF içerirse RangeError fırlatır | passed |
+| Spend > note verilmezse beşinci argüman varsayılan olarak boş metin olur | passed |
+| Spend > note virgül içerirse RangeError fırlatır | passed |
+| Spend > note virgül ve satır sonu içermeyen metinleri, boş metin dahil, kabul eder | passed |
 | SpendRepo > add aynı id ile ikinci bir kaydı RangeError ile reddeder | passed |
 | SpendRepo > add farklı id li kayıtları saklar ve all bunları döndürür | passed |
 | SpendRepo > all kayıtları day sırasına göre, eşitlikte id artan sırada döndürür | passed |
 | SpendRepo > boş depo için toCsv yalnızca başlık satırını döndürür | passed |
 | SpendRepo > fromCsv aynı id iki kez geçerse RangeError fırlatır | passed |
 | SpendRepo > fromCsv başlık tam olarak id,day,category,cents değilse RangeError fırlatır | passed |
+| SpendRepo > fromCsv beşinci alanı note olarak okur | passed |
+| SpendRepo > fromCsv boş not alanını note için boş metin yapar | passed |
+| SpendRepo > fromCsv eski 4 sütunlu başlığı id,day,category,cents RangeError ile reddeder | passed |
 | SpendRepo > fromCsv geçersiz bir kaydı (kötü gün, kötü kategori, id 0, cents 0) RangeError ile reddeder | passed |
 | SpendRepo > fromCsv id veya cents tam sayı değilse RangeError fırlatır | passed |
+| SpendRepo > fromCsv tam olarak id,day,category,cents,note başlığını kabul eder ve yalnız başlık içeren metinden boş depo | passed |
 | SpendRepo > fromCsv toCsv çıktısını aynı kayıtlara geri okur | passed |
-| SpendRepo > fromCsv veri satırında tam 4 alan yoksa RangeError fırlatır | passed |
+| SpendRepo > fromCsv veri satırında tam 5 alan yoksa RangeError fırlatır | passed |
 | SpendRepo > remove olmayan id için NotFoundError fırlatır | passed |
 | SpendRepo > remove var olan kaydı siler; all sonrasında onu içermez | passed |
-| SpendRepo > toCsv ilk satırı tam olarak id,day,category,cents yapar, kayıtları id sırasıyla NL ile birleştirir ve sonda  | passed |
+| SpendRepo > toCsv dolu notu satırın beşinci ve son alanı olarak yazar | passed |
+| SpendRepo > toCsv her veri satırını id,day,category,cents,note biçiminde yazar ve boş notun son alanı boş kalır | passed |
+| SpendRepo > toCsv ilk satırı tam olarak id,day,category,cents,note yapar, kayıtları id sırasıyla NL ile birleştirir ve s | passed |
+| SpendRepo > toCsv sonra fromCsv, notlarıyla birlikte aynı kayıtları geri okur | passed |
 | SpendService > SpendService kurucusu verilen depoyu herkese açık repo alanında tutar | passed |
 | SpendService > byCategory ay biçimi geçersizse (ör. 2024-13, 2024-1) RangeError fırlatır | passed |
 | SpendService > byCategory ay kategori toplamlarını döndürür; o ayda harcaması olmayan kategori yer almaz | passed |
@@ -41,4 +54,7 @@ Written by the delivery server from the recorded test run, not by the coding age
 | SpendService > monthTotal ay içindeki kayıtların cents toplamını, ay boşsa 0 döndürür | passed |
 | SpendService > monthTotal ay kısmı 01-12 dışındaysa RangeError fırlatır; 01 ve 12 kabul edilir | passed |
 | SpendService > record boş depoda id 1 olan kaydı oluşturup depoya ekler ve döndürür | passed |
+| SpendService > record dördüncü argüman note yu yeni kayda geçirir ve depoya o notla ekler | passed |
+| SpendService > record note verilmezse not alanını boş metin yapar | passed |
+| SpendService > record virgül içeren note için RangeError fırlatır ve depoya kayıt eklemez | passed |
 | SpendService > record yeni id yi mevcut en büyük id + 1 yapar | passed |
