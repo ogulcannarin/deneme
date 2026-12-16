@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_gradebook.py`, the acceptance suite the task owner approved before any code was written (ts7cbd78e91427).
+- Tests: `test_gradebook.py`, the acceptance suite the task owner approved before any code was written (tsd963390df335).
 - Run: docker sandbox, `python -m unittest -v test_gradebook.py`.
-- Result: 13 passed, 0 failed.
+- Result: 18 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -14,6 +14,11 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_average_unknown_student_keyerror | passed |
 | test_empty_student_name_rejected | passed |
 | test_error_leaves_records_unchanged | passed |
+| test_letter_grade_does_not_change_state | passed |
+| test_letter_grade_fractional_average_uses_lower_bound | passed |
+| test_letter_grade_thresholds | passed |
+| test_letter_grade_unknown_student_keyerror | passed |
+| test_letter_grade_uses_rounded_average | passed |
 | test_non_integer_score_rejected | passed |
 | test_score_above_range_rejected | passed |
 | test_score_below_range_rejected | passed |
