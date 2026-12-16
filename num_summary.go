@@ -24,7 +24,8 @@ func Median(xs []float64) (float64, error) {
     return (sorted[n/2-1] + sorted[n/2]) / 2, nil
 }
 
-// Mode returns the most frequent value in xs. On a tie, the smallest value wins.
+// Mode returns the most frequent value in xs. On a tie, the value that appears
+// first in the input wins.
 func Mode(xs []int) (int, error) {
     if len(xs) == 0 {
         return 0, ErrEmpty
@@ -33,17 +34,29 @@ func Mode(xs []int) (int, error) {
     for _, x := range xs {
         counts[x]++
     }
-    best := 0
+    // Scan the input in order; the first value reaching the maximal count
+    // is the one whose first occurrence is earliest among the tied values.
+    best := xs[0]
     bestCount := 0
-    first := true
-    for v, c := range counts {
-        if first || c > bestCount || (c == bestCount && v < best) {
-            best = v
-            bestCount = c
-            first = false
+    for _, x := range xs {
+        if counts[x] > bestCount {
+            best = x
+            bestCount = counts[x]
         }
     }
     return best, nil
+}
+
+// Mean returns the arithmetic mean of xs.
+func Mean(xs []float64) (float64, error) {
+    if len(xs) == 0 {
+        return 0, ErrEmpty
+    }
+    sum := 0.0
+    for _, x := range xs {
+        sum += x
+    }
+    return sum / float64(len(xs)), nil
 }
 
 // Range returns the maximum minus the minimum of xs.
