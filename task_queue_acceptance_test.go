@@ -31,8 +31,8 @@ func TestJobSpec(t *testing.T) {
 		}
 	})
 
-	t.Run("Priority 6 iken Validate ErrInvalidJob döndürür", func(t *testing.T) {
-		err := product.Job{ID: "a", Priority: 6}.Validate()
+	t.Run("Priority 11 iken Validate ErrInvalidJob döndürür", func(t *testing.T) {
+		err := product.Job{ID: "a", Priority: 11}.Validate()
 		if !errors.Is(err, product.ErrInvalidJob) {
 			t.Errorf("Validate() = %v, want ErrInvalidJob", err)
 		}
@@ -58,6 +58,20 @@ func TestJobSpec(t *testing.T) {
 			if err := (product.Job{ID: "a", Priority: p}).Validate(); err != nil {
 				t.Errorf("Priority %d: Validate() = %v, want nil", p, err)
 			}
+		}
+	})
+
+	t.Run("Priority 6 ila 10 arasındaki değerler geçerlidir", func(t *testing.T) {
+		for _, p := range []int{6, 7, 8, 9, 10} {
+			if err := (product.Job{ID: "a", Priority: p}).Validate(); err != nil {
+				t.Errorf("Priority %d: Validate() = %v, want nil", p, err)
+			}
+		}
+	})
+
+	t.Run("Priority 10 sınır değeri geçerlidir", func(t *testing.T) {
+		if err := (product.Job{ID: "a", Priority: 10}).Validate(); err != nil {
+			t.Errorf("Validate() = %v, want nil", err)
 		}
 	})
 
@@ -104,6 +118,20 @@ func TestQueue(t *testing.T) {
 		}
 	})
 
+	t.Run("Priority 11 olan iş Push ile ErrInvalidJob döndürür ve kuyruk değişmez", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "b", Priority: 2}); err != nil {
+			t.Fatalf("Push valid job: %v", err)
+		}
+		err := q.Push(product.Job{ID: "a", Priority: 11})
+		if !errors.Is(err, product.ErrInvalidJob) {
+			t.Errorf("Push priority 11 = %v, want ErrInvalidJob", err)
+		}
+		if n := q.Len(); n != 1 {
+			t.Errorf("Len() = %d, want 1", n)
+		}
+	})
+
 	t.Run("Aynı ID kuyruktayken Push ErrDuplicate döndürür ve kuyruk değişmez", func(t *testing.T) {
 		q := product.NewQueue()
 		if err := q.Push(product.Job{ID: "a", Priority: 1}); err != nil {
@@ -143,9 +171,22 @@ func TestQueue(t *testing.T) {
 		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
 			t.Fatalf("Push first: %v", err)
 		}
-		err := q.Push(product.Job{ID: "a", Priority: 9})
+		err := q.Push(product.Job{ID: "a", Priority: 11})
 		if !errors.Is(err, product.ErrInvalidJob) {
 			t.Errorf("Push invalid duplicate = %v, want ErrInvalidJob", err)
+		}
+	})
+
+	t.Run("Priority 6 ila 10 arasındaki işler Push ile kuyruğa kabul edilir", func(t *testing.T) {
+		q := product.NewQueue()
+		for i, p := range []int{6, 7, 8, 9, 10} {
+			id := string(rune('a' + i))
+			if err := q.Push(product.Job{ID: id, Priority: p}); err != nil {
+				t.Errorf("Push priority %d = %v, want nil", p, err)
+			}
+		}
+		if n := q.Len(); n != 5 {
+			t.Errorf("Len() = %d, want 5", n)
 		}
 	})
 
@@ -254,6 +295,144 @@ func TestQueue(t *testing.T) {
 		}
 		if n := q.Len(); n != 1 {
 			t.Errorf("Len() = %d, want 1", n)
+		}
+	})
+
+	t.Run("Peek en yüksek öncelikli işi döndürür ve kuyruğu değiştirmez", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, j := range []product.Job{{ID: "a", Priority: 2}, {ID: "b", Priority: 5}, {ID: "c", Priority: 4}} {
+			if err := q.Push(j); err != nil {
+				t.Fatalf("Push %s: %v", j.ID, err)
+			}
+		}
+		j, err := q.Peek()
+		if err != nil {
+			t.Fatalf("Peek() error = %v, want nil", err)
+		}
+		if j.ID != "b" || j.Priority != 5 {
+			t.Errorf("Peek() = (%q, %d), want (\"b\", 5)", j.ID, j.Priority)
+		}
+		if n := q.Len(); n != 3 {
+			t.Errorf("Len() after Peek = %d, want 3", n)
+		}
+		p := mustPop(t, q)
+		if p.ID != "b" {
+			t.Errorf("Pop() after Peek ID = %q, want \"b\"", p.ID)
+		}
+	})
+
+	t.Run("Peek eşit öncelikte önce eklenen işi döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, id := range []string{"x", "y"} {
+			if err := q.Push(product.Job{ID: id, Priority: 5}); err != nil {
+				t.Fatalf("Push %s: %v", id, err)
+			}
+		}
+		j, err := q.Peek()
+		if err != nil {
+			t.Fatalf("Peek() error = %v, want nil", err)
+		}
+		if j.ID != "x" {
+			t.Errorf("Peek() ID = %q, want \"x\"", j.ID)
+		}
+		if n := q.Len(); n != 2 {
+			t.Errorf("Len() after Peek = %d, want 2", n)
+		}
+	})
+
+	t.Run("Boş kuyrukta Peek ErrEmpty döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		_, err := q.Peek()
+		if !errors.Is(err, product.ErrEmpty) {
+			t.Errorf("Peek() error = %v, want ErrEmpty", err)
+		}
+	})
+
+	t.Run("Remove kuyruktaki işi kaldırır ve nil döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, id := range []string{"a", "b"} {
+			if err := q.Push(product.Job{ID: id, Priority: 3}); err != nil {
+				t.Fatalf("Push %s: %v", id, err)
+			}
+		}
+		if err := q.Remove("a"); err != nil {
+			t.Fatalf("Remove(\"a\") = %v, want nil", err)
+		}
+		if n := q.Len(); n != 1 {
+			t.Errorf("Len() after Remove = %d, want 1", n)
+		}
+		j := mustPop(t, q)
+		if j.ID != "b" {
+			t.Errorf("Pop() ID = %q, want \"b\"", j.ID)
+		}
+	})
+
+	t.Run("Remove sonrası kaldırılan ID tekrar Push edilebilir", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		if err := q.Remove("a"); err != nil {
+			t.Fatalf("Remove: %v", err)
+		}
+		if err := q.Push(product.Job{ID: "a", Priority: 7}); err != nil {
+			t.Errorf("Push same ID after Remove = %v, want nil", err)
+		}
+		if n := q.Len(); n != 1 {
+			t.Errorf("Len() = %d, want 1", n)
+		}
+	})
+
+	t.Run("Kuyrukta olmayan ID için Remove ErrNotQueued döndürür ve kuyruk değişmez", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		err := q.Remove("zzz")
+		if !errors.Is(err, product.ErrNotQueued) {
+			t.Errorf("Remove(\"zzz\") = %v, want ErrNotQueued", err)
+		}
+		if n := q.Len(); n != 1 {
+			t.Errorf("Len() = %d, want 1", n)
+		}
+	})
+
+	t.Run("Pop ile çıkarılmış ID için Remove ErrNotQueued döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		mustPop(t, q)
+		err := q.Remove("a")
+		if !errors.Is(err, product.ErrNotQueued) {
+			t.Errorf("Remove(\"a\") after Pop = %v, want ErrNotQueued", err)
+		}
+	})
+
+	t.Run("Boş kuyrukta Remove ErrNotQueued döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		err := q.Remove("a")
+		if !errors.Is(err, product.ErrNotQueued) {
+			t.Errorf("Remove(\"a\") on empty queue = %v, want ErrNotQueued", err)
+		}
+	})
+
+	t.Run("Remove sonrası kalan işler öncelik ve ekleme sırasını korur", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, j := range []product.Job{{ID: "a", Priority: 1}, {ID: "b", Priority: 5}, {ID: "c", Priority: 3}, {ID: "d", Priority: 5}} {
+			if err := q.Push(j); err != nil {
+				t.Fatalf("Push %s: %v", j.ID, err)
+			}
+		}
+		if err := q.Remove("b"); err != nil {
+			t.Fatalf("Remove(\"b\") = %v, want nil", err)
+		}
+		want := []string{"d", "c", "a"}
+		for _, w := range want {
+			j := mustPop(t, q)
+			if j.ID != w {
+				t.Errorf("Pop() ID = %q, want %q", j.ID, w)
+			}
 		}
 	})
 }
