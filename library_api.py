@@ -63,6 +63,12 @@ class ReturnIn(BaseModel):
     return_date: date
 
 
+class RenewIn(BaseModel):
+    '''Request body for renewing a loan.'''
+
+    renew_date: date
+
+
 class LoanOut(BaseModel):
     '''Loan representation returned by the API. fine is a JSON number.'''
 
@@ -225,5 +231,10 @@ def create_app(db_path: Union[str, os.PathLike]) -> FastAPI:
     def return_loan(loan_id: int, payload: ReturnIn) -> LoanOut:
         '''Return a borrowed book and compute overdue days and fine.'''
         return _loan_out(service.return_loan(loan_id, payload.return_date))
+
+    @app.post('/loans/{loan_id}/renew', response_model=LoanOut)
+    def renew_loan(loan_id: int, payload: RenewIn) -> LoanOut:
+        '''Extend an active loan by the loan period. Returns 409 when returned or overdue.'''
+        return _loan_out(service.renew_loan(loan_id, payload.renew_date))
 
     return app

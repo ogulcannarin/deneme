@@ -459,6 +459,34 @@ class LibraryService:
         with self._reader() as reader:
             return _row_to_loan(_loan_row(reader, loan_id))
 
+    def renew_loan(self, loan_id: int, renew_date: date) -> Loan:
+        '''Extend an active loan's due date by LOAN_PERIOD_DAYS.
+
+        Checks run in order: loan exists (KeyError), loan not returned
+        (RuntimeError), renew_date not before loan_date (ValueError), and
+        renew_date not after the current due date (RuntimeError). Renewal on
+        the due date itself is allowed, and a loan may be renewed repeatedly.
+        Status and copy availability are not changed.
+        '''
+        renewed_on = _check_date(renew_date, 'renew_date')
+        with self._transaction() as conn:
+            row = _loan_row(conn, loan_id)
+            if str(row['status']) != STATUS_ACTIVE:
+                raise RuntimeError(f'loan {loan_id} is already returned')
+            loaned_on = date.fromisoformat(str(row['loan_date']))
+            if renewed_on < loaned_on:
+                raise ValueError('renew_date must not be before loan_date')
+            due = date.fromisoformat(str(row['due_date']))
+            if renewed_on > due:
+                raise RuntimeError(f'loan {loan_id} is overdue and cannot be renewed')
+            new_due = due + timedelta(days=LOAN_PERIOD_DAYS)
+            conn.execute(
+                'UPDATE loans SET due_date = ? WHERE id = ?',
+                (new_due.isoformat(), loan_id),
+            )
+        with self._reader() as reader:
+            return _row_to_loan(_loan_row(reader, loan_id))
+
     def loans_for_book(self, book_id: int) -> List[Loan]:
         '''Return all loans of a book, returned and active, in borrow order.'''
         with self._reader() as conn:
