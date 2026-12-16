@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_range_union.py`, the acceptance suite the task owner approved before any code was written (tse2188bdddc69).
+- Tests: `test_range_union.py`, the acceptance suite the task owner approved before any code was written (tsabc3b4a9d0ad).
 - Run: docker sandbox, `python -m unittest -v test_range_union.py`.
-- Result: 15 passed, 0 failed.
+- Result: 25 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -22,6 +22,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_sonuc_baslangica_gore_artan | passed |
 | test_sonuc_tuple_listesi | passed |
 | test_tek_aralik_degismeden_doner | passed |
+| test_toplam_ayri_araliklar_toplanir | passed |
+| test_toplam_baslangic_bitisten_buyukse_valueerror | passed |
+| test_toplam_bos_girdi_sifir | passed |
+| test_toplam_derece_aralik_sifir | passed |
+| test_toplam_gecersiz_aralik_sonda_valueerror | passed |
+| test_toplam_ic_ice_aralik_tek_sayilir | passed |
+| test_toplam_karisik_sira_birlesik_uzunluk | passed |
+| test_toplam_ortusen_bir_kez_sayilir | passed |
+| test_toplam_tek_aralik_uzunlugu | passed |
+| test_toplam_uc_uca_bir_kez_sayilir | passed |
 | test_uc_uca_araliklar_birlesir | passed |
 | test_uc_uca_zincir_birlesir | passed |
 

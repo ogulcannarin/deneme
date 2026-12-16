@@ -1,5 +1,5 @@
 import unittest
-from range_union import merge
+from range_union import merge, total_length
 
 
 class MergeTests(unittest.TestCase):
@@ -74,6 +74,50 @@ class MergeTests(unittest.TestCase):
         """Geçersiz (9,1) aralığı listenin başında olsa da ValueError fırlatmalı."""
         with self.assertRaises(ValueError):
             merge([(9, 1), (2, 3)])
+
+
+class TotalLengthTests(unittest.TestCase):
+    def test_toplam_bos_girdi_sifir(self):
+        """Boş girdi listesi için total_length 0 döndürmeli."""
+        self.assertEqual(total_length([]), 0)
+
+    def test_toplam_tek_aralik_uzunlugu(self):
+        """Tek (1,5) aralığı için total_length bitiş minus başlangıç olan 4 döndürmeli."""
+        self.assertEqual(total_length([(1, 5)]), 4)
+
+    def test_toplam_derece_aralik_sifir(self):
+        """Başlangıcı bitişine eşit (4,4) aralığının uzunluğu 0 olmalı."""
+        self.assertEqual(total_length([(4, 4)]), 0)
+
+    def test_toplam_ortusen_bir_kez_sayilir(self):
+        """Kesişen (1,5) ve (3,8) birleşip (1,8) olmalı; total_length 7 döndürmeli."""
+        self.assertEqual(total_length([(1, 5), (3, 8)]), 7)
+
+    def test_toplam_uc_uca_bir_kez_sayilir(self):
+        """Uç uca (1,2) ve (2,3) birleşip (1,3) olmalı; total_length 2 döndürmeli."""
+        self.assertEqual(total_length([(1, 2), (2, 3)]), 2)
+
+    def test_toplam_ayri_araliklar_toplanir(self):
+        """Değmeyen (1,2) ve (3,4) aralıklarının uzunlukları toplanmalı; sonuç 2 olmalı."""
+        self.assertEqual(total_length([(1, 2), (3, 4)]), 2)
+
+    def test_toplam_ic_ice_aralik_tek_sayilir(self):
+        """(2,3) aralığı (1,10) içindeyse yalnızca (1,10) sayılmalı; total_length 9 olmalı."""
+        self.assertEqual(total_length([(1, 10), (2, 3)]), 9)
+
+    def test_toplam_karisik_sira_birlesik_uzunluk(self):
+        """Karışık girdi önce birleştirilmeli; (1,4),(7,9),(10,10) uzunlukları toplamı 5 olmalı."""
+        self.assertEqual(total_length([(8, 9), (1, 3), (7, 8), (2, 4), (10, 10)]), 5)
+
+    def test_toplam_baslangic_bitisten_buyukse_valueerror(self):
+        """Başlangıcı bitişinden büyük (5,3) aralığı total_length için ValueError fırlatmalı."""
+        with self.assertRaises(ValueError):
+            total_length([(5, 3)])
+
+    def test_toplam_gecersiz_aralik_sonda_valueerror(self):
+        """Geçersiz (5,3) aralığı listenin sonunda olsa da total_length ValueError fırlatmalı."""
+        with self.assertRaises(ValueError):
+            total_length([(1, 2), (4, 6), (5, 3)])
 
 
 if __name__ == '__main__':
