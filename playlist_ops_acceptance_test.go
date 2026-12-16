@@ -1,0 +1,297 @@
+package product_test
+
+import (
+	"errors"
+	"testing"
+
+	"product"
+)
+
+func mk(t *testing.T, title, artist string, secs int) product.Song {
+	t.Helper()
+	s, err := product.NewSong(title, artist, secs)
+	if err != nil {
+		t.Fatalf("NewSong(%q, %q, %d) hata verdi: %v", title, artist, secs, err)
+	}
+	return s
+}
+
+func build(t *testing.T, songs ...product.Song) *product.Playlist {
+	t.Helper()
+	p := product.NewPlaylist()
+	for _, s := range songs {
+		if err := p.Add(s); err != nil {
+			t.Fatalf("Add(%q) hata verdi: %v", s.Title, err)
+		}
+	}
+	return p
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestSong(t *testing.T) {
+	t.Run("NewSong geçerli girdiyle Title, Artist ve Seconds alanlarını argümanlara eşitler", func(t *testing.T) {
+		s, err := product.NewSong("Yol", "Ali", 185)
+		if err != nil {
+			t.Fatalf("geçerli şarkı için hata: %v", err)
+		}
+		if s.Title != "Yol" || s.Artist != "Ali" || s.Seconds != 185 {
+			t.Errorf("alanlar yanlış: %+v", s)
+		}
+	})
+
+	t.Run("NewSong başlık boşken ErrBadSong döndürür", func(t *testing.T) {
+		_, err := product.NewSong("", "Ali", 185)
+		if !errors.Is(err, product.ErrBadSong) {
+			t.Errorf("ErrBadSong bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("NewSong sanatçı boşken ErrBadSong döndürür", func(t *testing.T) {
+		_, err := product.NewSong("Yol", "", 185)
+		if !errors.Is(err, product.ErrBadSong) {
+			t.Errorf("ErrBadSong bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("NewSong saniye 0 iken ErrBadSong döndürür", func(t *testing.T) {
+		_, err := product.NewSong("Yol", "Ali", 0)
+		if !errors.Is(err, product.ErrBadSong) {
+			t.Errorf("ErrBadSong bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("NewSong saniye 1 iken hata vermeden şarkıyı kabul eder", func(t *testing.T) {
+		s, err := product.NewSong("Yol", "Ali", 1)
+		if err != nil {
+			t.Fatalf("saniye 1 için hata: %v", err)
+		}
+		if s.Seconds != 1 {
+			t.Errorf("Seconds 1 bekleniyordu, alınan %d", s.Seconds)
+		}
+	})
+
+	t.Run("Length 185 saniye için \"3:05\" döndürür", func(t *testing.T) {
+		s := mk(t, "Yol", "Ali", 185)
+		if got := s.Length(); got != "3:05" {
+			t.Errorf("Length() = %q, beklenen \"3:05\"", got)
+		}
+	})
+
+	t.Run("Length 1 saniye için \"0:01\" döndürür", func(t *testing.T) {
+		s := mk(t, "Yol", "Ali", 1)
+		if got := s.Length(); got != "0:01" {
+			t.Errorf("Length() = %q, beklenen \"0:01\"", got)
+		}
+	})
+
+	t.Run("Length 60 saniye için \"1:00\" döndürür", func(t *testing.T) {
+		s := mk(t, "Yol", "Ali", 60)
+		if got := s.Length(); got != "1:00" {
+			t.Errorf("Length() = %q, beklenen \"1:00\"", got)
+		}
+	})
+}
+
+func TestPlaylist(t *testing.T) {
+	t.Run("NewPlaylist boş liste döndürür", func(t *testing.T) {
+		p := product.NewPlaylist()
+		if p == nil {
+			t.Fatalf("NewPlaylist nil döndürdü")
+		}
+		if n := len(p.Titles()); n != 0 {
+			t.Errorf("boş listenin başlık sayısı 0 bekleniyordu, alınan %d", n)
+		}
+		if got := p.TotalLength(); got != "0:00" {
+			t.Errorf("boş listenin TotalLength() = %q, beklenen \"0:00\"", got)
+		}
+	})
+
+	t.Run("Add listeye şarkıyı sona ekler", func(t *testing.T) {
+		p := product.NewPlaylist()
+		if err := p.Add(mk(t, "A", "x", 60)); err != nil {
+			t.Fatalf("Add hata verdi: %v", err)
+		}
+		if err := p.Add(mk(t, "B", "x", 60)); err != nil {
+			t.Fatalf("Add hata verdi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B"}) {
+			t.Errorf("Titles() = %v, beklenen [A B]", got)
+		}
+	})
+
+	t.Run("Add aynı başlık ve sanatçıya sahip şarkıda ErrDuplicateSong döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60))
+		err := p.Add(mk(t, "A", "x", 90))
+		if !errors.Is(err, product.ErrDuplicateSong) {
+			t.Errorf("ErrDuplicateSong bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("Add aynı başlıklı ama farklı sanatçılı şarkıya izin verir", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60))
+		if err := p.Add(mk(t, "A", "y", 60)); err != nil {
+			t.Fatalf("farklı sanatçılı aynı başlık reddedildi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"A", "A"}) {
+			t.Errorf("Titles() = %v, beklenen [A A]", got)
+		}
+	})
+
+	t.Run("Add yinelenen şarkı hatasında liste değişmez", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60))
+		_ = p.Add(mk(t, "A", "x", 60))
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B"}) {
+			t.Errorf("hatalı Add sonrası Titles() = %v, beklenen [A B]", got)
+		}
+	})
+
+	t.Run("Remove başlığa sahip ilk şarkıyı çıkarır", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "A", "y", 60))
+		if err := p.Remove("A"); err != nil {
+			t.Fatalf("Remove hata verdi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"B", "A"}) {
+			t.Errorf("Titles() = %v, beklenen [B A]", got)
+		}
+	})
+
+	t.Run("Remove olmayan başlıkta ErrSongNotFound döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60))
+		err := p.Remove("Z")
+		if !errors.Is(err, product.ErrSongNotFound) {
+			t.Errorf("ErrSongNotFound bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("Remove hata durumunda listeyi değiştirmez", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60))
+		_ = p.Remove("Z")
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B"}) {
+			t.Errorf("hatalı Remove sonrası Titles() = %v, beklenen [A B]", got)
+		}
+	})
+
+	t.Run("Move şarkıyı from konumundan to konumuna taşır", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60), mk(t, "D", "x", 60))
+		if err := p.Move(0, 2); err != nil {
+			t.Fatalf("Move(0, 2) hata verdi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"B", "C", "A", "D"}) {
+			t.Errorf("Move(0, 2) sonrası Titles() = %v, beklenen [B C A D]", got)
+		}
+	})
+
+	t.Run("Move sondaki şarkıyı başa taşıyabilir", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60), mk(t, "D", "x", 60))
+		if err := p.Move(3, 0); err != nil {
+			t.Fatalf("Move(3, 0) hata verdi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"D", "A", "B", "C"}) {
+			t.Errorf("Move(3, 0) sonrası Titles() = %v, beklenen [D A B C]", got)
+		}
+	})
+
+	t.Run("Move from ve to geçersizken ErrBadIndex döndürür ve liste değişmez", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60))
+		err := p.Move(5, 7)
+		if !errors.Is(err, product.ErrBadIndex) {
+			t.Errorf("ErrBadIndex bekleniyordu, alınan: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B", "C"}) {
+			t.Errorf("hatalı Move sonrası Titles() = %v, beklenen [A B C]", got)
+		}
+	})
+
+	t.Run("Move yalnızca from geçersizken ErrBadIndex döndürür ve liste değişmez", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60))
+		err := p.Move(3, 0)
+		if !errors.Is(err, product.ErrBadIndex) {
+			t.Errorf("ErrBadIndex bekleniyordu, alınan: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B", "C"}) {
+			t.Errorf("hatalı Move sonrası Titles() = %v, beklenen [A B C]", got)
+		}
+	})
+
+	t.Run("Move yalnızca to geçersizken ErrBadIndex döndürür ve liste değişmez", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60))
+		err := p.Move(0, 3)
+		if !errors.Is(err, product.ErrBadIndex) {
+			t.Errorf("ErrBadIndex bekleniyordu, alınan: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"A", "B", "C"}) {
+			t.Errorf("hatalı Move sonrası Titles() = %v, beklenen [A B C]", got)
+		}
+	})
+
+	t.Run("Move boş listede ErrBadIndex döndürür", func(t *testing.T) {
+		p := product.NewPlaylist()
+		err := p.Move(0, 0)
+		if !errors.Is(err, product.ErrBadIndex) {
+			t.Errorf("ErrBadIndex bekleniyordu, alınan: %v", err)
+		}
+	})
+
+	t.Run("Move son konuma geçerli sınır değeri olarak kabul edilir", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 60), mk(t, "C", "x", 60))
+		if err := p.Move(0, 2); err != nil {
+			t.Fatalf("Move(0, 2) son konum için hata verdi: %v", err)
+		}
+		if got := p.Titles(); !sameStrings(got, []string{"B", "C", "A"}) {
+			t.Errorf("Titles() = %v, beklenen [B C A]", got)
+		}
+	})
+
+	t.Run("Titles listedeki başlıkları sıra ile döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "C", "x", 60), mk(t, "A", "x", 60), mk(t, "B", "x", 60))
+		if got := p.Titles(); !sameStrings(got, []string{"C", "A", "B"}) {
+			t.Errorf("Titles() = %v, beklenen [C A B]", got)
+		}
+	})
+
+	t.Run("Titles boş listede boş dilim döndürür", func(t *testing.T) {
+		p := product.NewPlaylist()
+		if n := len(p.Titles()); n != 0 {
+			t.Errorf("boş listede Titles() uzunluğu 0 bekleniyordu, alınan %d", n)
+		}
+	})
+
+	t.Run("TotalLength toplamı 3599 saniye iken \"59:59\" döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 3599))
+		if got := p.TotalLength(); got != "59:59" {
+			t.Errorf("TotalLength() = %q, beklenen \"59:59\"", got)
+		}
+	})
+
+	t.Run("TotalLength toplamı 750 saniye iken \"12:30\" döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 150), mk(t, "B", "x", 600))
+		if got := p.TotalLength(); got != "12:30" {
+			t.Errorf("TotalLength() = %q, beklenen \"12:30\"", got)
+		}
+	})
+
+	t.Run("TotalLength toplamı 3600 saniye iken \"1:00:00\" döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 3600))
+		if got := p.TotalLength(); got != "1:00:00" {
+			t.Errorf("TotalLength() = %q, beklenen \"1:00:00\"", got)
+		}
+	})
+
+	t.Run("TotalLength toplamı 3723 saniye iken \"1:02:03\" döndürür", func(t *testing.T) {
+		p := build(t, mk(t, "A", "x", 3000), mk(t, "B", "x", 723))
+		if got := p.TotalLength(); got != "1:02:03" {
+			t.Errorf("TotalLength() = %q, beklenen \"1:02:03\"", got)
+		}
+	})
+}
