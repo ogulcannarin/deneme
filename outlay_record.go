@@ -11,10 +11,11 @@ type Outlay struct {
 	Day      string
 	Category string
 	Cents    int
+	Note     string
 }
 
 // NewOutlay validates the fields and returns an Outlay.
-func NewOutlay(id int, day, category string, cents int) (Outlay, error) {
+func NewOutlay(id int, day, category string, cents int, note string) (Outlay, error) {
 	if id < 1 {
 		return Outlay{}, ErrBadOutlay
 	}
@@ -27,7 +28,21 @@ func NewOutlay(id int, day, category string, cents int) (Outlay, error) {
 	if cents < 1 {
 		return Outlay{}, ErrBadOutlay
 	}
-	return Outlay{ID: id, Day: day, Category: category, Cents: cents}, nil
+	if !validNote(note) {
+		return Outlay{}, ErrBadOutlay
+	}
+	return Outlay{ID: id, Day: day, Category: category, Cents: cents, Note: note}, nil
+}
+
+// validNote rejects commas and any line end (LF or CR).
+func validNote(n string) bool {
+	for i := 0; i < len(n); i++ {
+		switch n[i] {
+		case ',', '\n', '\r':
+			return false
+		}
+	}
+	return true
 }
 
 // validDay checks the YYYY-AA-GG shape, month 01-12 and day 01-31 (no calendar check).

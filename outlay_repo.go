@@ -16,7 +16,7 @@ var (
 	ErrBadCSV = errors.New("bad csv")
 )
 
-const csvHeader = "id,day,category,cents"
+const csvHeader = "id,day,category,cents,note"
 
 // OutlayRepo is an in-memory store of outlays keyed by ID.
 type OutlayRepo struct {
@@ -89,7 +89,7 @@ func (r *OutlayRepo) maxID() int {
 func (r *OutlayRepo) ToCSV() string {
 	lines := []string{csvHeader}
 	for _, o := range r.byID() {
-		lines = append(lines, strconv.Itoa(o.ID)+","+o.Day+","+o.Category+","+strconv.Itoa(o.Cents))
+		lines = append(lines, strconv.Itoa(o.ID)+","+o.Day+","+o.Category+","+strconv.Itoa(o.Cents)+","+o.Note)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -104,7 +104,7 @@ func FromCSV(text string) (*OutlayRepo, error) {
 	for _, line := range lines[1:] {
 		line = strings.TrimSuffix(line, "\r")
 		fields := strings.Split(line, ",")
-		if len(fields) != 4 {
+		if len(fields) != 5 {
 			return nil, ErrBadCSV
 		}
 		id, err := strconv.Atoi(fields[0])
@@ -115,7 +115,7 @@ func FromCSV(text string) (*OutlayRepo, error) {
 		if err != nil {
 			return nil, ErrBadCSV
 		}
-		o, err := NewOutlay(id, fields[1], fields[2], cents)
+		o, err := NewOutlay(id, fields[1], fields[2], cents, fields[4])
 		if err != nil {
 			return nil, ErrBadCSV
 		}
