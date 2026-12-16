@@ -30,22 +30,51 @@ func (q *Queue) Push(j Job) error {
 	return nil
 }
 
-// Pop removes and returns the highest-priority job, earliest pushed on ties.
-// It returns Job{} and ErrEmpty when the queue is empty.
-func (q *Queue) Pop() (Job, error) {
-	if len(q.items) == 0 {
-		return Job{}, ErrEmpty
-	}
+// bestIndex returns the index of the highest-priority job, earliest pushed on
+// ties. It must only be called on a non-empty queue.
+func (q *Queue) bestIndex() int {
 	best := 0
 	for i := 1; i < len(q.items); i++ {
 		if q.items[i].Priority > q.items[best].Priority {
 			best = i
 		}
 	}
+	return best
+}
+
+// Pop removes and returns the highest-priority job, earliest pushed on ties.
+// It returns Job{} and ErrEmpty when the queue is empty.
+func (q *Queue) Pop() (Job, error) {
+	if len(q.items) == 0 {
+		return Job{}, ErrEmpty
+	}
+	best := q.bestIndex()
 	j := q.items[best]
 	q.items = append(q.items[:best], q.items[best+1:]...)
 	delete(q.ids, j.ID)
 	return j, nil
+}
+
+// Peek returns the job Pop would return, without removing it. It returns
+// Job{} and ErrEmpty when the queue is empty.
+func (q *Queue) Peek() (Job, error) {
+	if len(q.items) == 0 {
+		return Job{}, ErrEmpty
+	}
+	return q.items[q.bestIndex()], nil
+}
+
+// Remove removes the queued job with the given ID. It returns ErrNotQueued if
+// no such job is queued. The order of the remaining jobs is preserved.
+func (q *Queue) Remove(id string) error {
+	for i := range q.items {
+		if q.items[i].ID == id {
+			q.items = append(q.items[:i], q.items[i+1:]...)
+			delete(q.ids, id)
+			return nil
+		}
+	}
+	return ErrNotQueued
 }
 
 // Len returns the number of queued jobs.
