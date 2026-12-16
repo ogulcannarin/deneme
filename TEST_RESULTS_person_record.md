@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `person_record.test.ts`, the acceptance suite the task owner approved before any code was written (tsbcf66f4e4dca).
+- Tests: `person_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts5c94ecff0300).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 40 passed, 0 failed.
+- Result: 48 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -43,10 +43,18 @@ Written by the delivery server from the recorded test run, not by the coding age
 | PersonService > PersonService.register boş depoda id 1 verir | passed |
 | PersonService > PersonService.register kayıtlı telefonla RangeError fırlatır | passed |
 | PersonService > PersonService.register yeni id'yi en büyük id + 1 yapar ve kaydı depoya ekler | passed |
+| PersonService > PersonService.remove id'li kişiyi siler; sonra repo.get NotFoundError fırlatır | passed |
+| PersonService > PersonService.remove olmayan id için NotFoundError fırlatır | passed |
+| PersonService > PersonService.remove silinen kişiyi arama sonuçlarından çıkarır | passed |
+| PersonService > PersonService.remove yalnız verilen id'li kişiyi siler, diğer kişiler kalır | passed |
 | PersonService > PersonService.rename adı değiştirir ve güncel kişiyi döndürür | passed |
 | PersonService > PersonService.rename geçersiz adla RangeError fırlatır | passed |
 | PersonService > PersonService.rename olmayan id için NotFoundError fırlatır | passed |
 | PersonService > PersonService.search Latin harfli büyük/küçük harf farkını (Élif/él) yok sayar | passed |
+| PersonService > PersonService.search ad veya telefonla eşleşen kişileri ada, eşitlikte id'ye göre sıralar | passed |
 | PersonService > PersonService.search boş ön ek ile tüm kişileri ada ve id'ye göre döndürür | passed |
+| PersonService > PersonService.search hem adı hem telefonu eşleşen kişiyi sonuçta bir kez döndürür | passed |
 | PersonService > PersonService.search sonuçları ada, eşitlikte id'ye göre sıralar | passed |
+| PersonService > PersonService.search telefon ön ekiyle eşleşen kişiyi döndürür | passed |
+| PersonService > PersonService.search telefon önekini harfi harfine karşılaştırır; "905" ile "+905..." telefonu eşleşmez | passed |
 | PersonService > PersonService.search ön ek ile başlayan adları büyük/küçük harf duyarsız bulur | passed |
