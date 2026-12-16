@@ -8,29 +8,57 @@ import (
 	"product"
 )
 
-func lines(s ...string) string { return strings.Join(s, "\n") }
+var nl = string([]byte{10})
+var cr = string([]byte{13})
+var csvHdr = "id,day,category,cents,note"
+
+func lines(s ...string) string { return strings.Join(s, nl) }
 
 func expectOK(t *testing.T, id int, day, cat string, cents int) {
 	t.Helper()
-	if _, err := product.NewOutlay(id, day, cat, cents); err != nil {
+	if _, err := product.NewOutlay(id, day, cat, cents, ""); err != nil {
 		t.Errorf("NewOutlay(%d, %q, %q, %d) err=%v, want nil", id, day, cat, cents, err)
 	}
 }
 
 func expectBad(t *testing.T, id int, day, cat string, cents int) {
 	t.Helper()
-	if _, err := product.NewOutlay(id, day, cat, cents); !errors.Is(err, product.ErrBadOutlay) {
+	if _, err := product.NewOutlay(id, day, cat, cents, ""); !errors.Is(err, product.ErrBadOutlay) {
 		t.Errorf("NewOutlay(%d, %q, %q, %d) err=%v, want ErrBadOutlay", id, day, cat, cents, err)
 	}
 }
 
-func mustOutlay(t *testing.T, id int, day, cat string, cents int) product.Outlay {
+func expectNoteBad(t *testing.T, note string) {
 	t.Helper()
-	o, err := product.NewOutlay(id, day, cat, cents)
+	if _, err := product.NewOutlay(1, "2024-03-05", "food", 100, note); !errors.Is(err, product.ErrBadOutlay) {
+		t.Errorf("NewOutlay with note %q err=%v, want ErrBadOutlay", note, err)
+	}
+}
+
+func expectNoteOK(t *testing.T, note string) {
+	t.Helper()
+	o, err := product.NewOutlay(1, "2024-03-05", "food", 100, note)
 	if err != nil {
-		t.Fatalf("NewOutlay(%d, %q, %q, %d) unexpected error: %v", id, day, cat, cents, err)
+		t.Errorf("NewOutlay with note %q err=%v, want nil", note, err)
+		return
+	}
+	if o.Note != note {
+		t.Errorf("Note=%q, want %q", o.Note, note)
+	}
+}
+
+func mustOutlayNote(t *testing.T, id int, day, cat string, cents int, note string) product.Outlay {
+	t.Helper()
+	o, err := product.NewOutlay(id, day, cat, cents, note)
+	if err != nil {
+		t.Fatalf("NewOutlay(%d, %q, %q, %d, %q) unexpected error: %v", id, day, cat, cents, note, err)
 	}
 	return o
+}
+
+func mustOutlay(t *testing.T, id int, day, cat string, cents int) product.Outlay {
+	t.Helper()
+	return mustOutlayNote(t, id, day, cat, cents, "")
 }
 
 func addAll(t *testing.T, r *product.OutlayRepo, list ...product.Outlay) {
@@ -44,7 +72,7 @@ func addAll(t *testing.T, r *product.OutlayRepo, list ...product.Outlay) {
 
 func mustRecord(t *testing.T, s *product.OutlayService, day, cat string, cents int) product.Outlay {
 	t.Helper()
-	o, err := s.Record(day, cat, cents)
+	o, err := s.Record(day, cat, cents, "")
 	if err != nil {
 		t.Fatalf("Record(%q, %q, %d) unexpected error: %v", day, cat, cents, err)
 	}
@@ -73,11 +101,11 @@ func sameInts(a, b []int) bool {
 
 func TestOutlayRecord(t *testing.T) {
 	t.Run("id 1 kabul edilir ve alanlar korunur", func(t *testing.T) {
-		o, err := product.NewOutlay(1, "2024-03-05", "food", 100)
+		o, err := product.NewOutlay(1, "2024-03-05", "food", 100, "lunch")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if o.ID != 1 || o.Day != "2024-03-05" || o.Category != "food" || o.Cents != 100 {
+		if o.ID != 1 || o.Day != "2024-03-05" || o.Category != "food" || o.Cents != 100 || o.Note != "lunch" {
 			t.Errorf("got %+v", o)
 		}
 	})
@@ -124,6 +152,25 @@ func TestOutlayRecord(t *testing.T) {
 	t.Run("cents 0 ve negatif değer ErrBadOutlay verir", func(t *testing.T) {
 		expectBad(t, 1, "2024-03-05", "food", 0)
 		expectBad(t, 1, "2024-03-05", "food", -5)
+	})
+	t.Run("boş not kabul edilir ve Note boş metin olarak saklanır", func(t *testing.T) {
+		o := mustOutlay(t, 1, "2024-03-05", "food", 100)
+		if o.Note != "" {
+			t.Errorf("Note=%q, want empty", o.Note)
+		}
+	})
+	t.Run("not virgül içerirse ErrBadOutlay verir", func(t *testing.T) {
+		expectNoteBad(t, "lunch, coffee")
+	})
+	t.Run("not LF satır sonu içerirse ErrBadOutlay verir", func(t *testing.T) {
+		expectNoteBad(t, "a"+nl+"b")
+	})
+	t.Run("not CR satır sonu içerirse ErrBadOutlay verir", func(t *testing.T) {
+		expectNoteBad(t, "a"+cr+"b")
+		expectNoteBad(t, "a"+cr+nl+"b")
+	})
+	t.Run("not virgül ve satır sonu dışındaki karakterleri kabul eder ve aynen saklar", func(t *testing.T) {
+		expectNoteOK(t, "öğle yemeği: 2 kişi! (iki) - tamam; ok")
 	})
 }
 
@@ -176,18 +223,18 @@ func TestOutlayRepo(t *testing.T) {
 			t.Errorf("All() IDs=%v, want [2 1 3]", got)
 		}
 	})
-	t.Run("ToCSV başlığı tam olarak id,day,category,cents, satırlar ID sırasında ve sonda satır sonu yok", func(t *testing.T) {
+	t.Run("ToCSV başlığı tam olarak id,day,category,cents,note, satırlar ID sırasında ve sonda satır sonu yok", func(t *testing.T) {
 		r := product.NewOutlayRepo()
 		addAll(t, r,
 			mustOutlay(t, 2, "2024-03-01", "rent", 500),
-			mustOutlay(t, 1, "2024-03-05", "food", 100))
-		want := lines("id,day,category,cents", "1,2024-03-05,food,100", "2,2024-03-01,rent,500")
+			mustOutlayNote(t, 1, "2024-03-05", "food", 100, "lunch"))
+		want := lines("id,day,category,cents,note", "1,2024-03-05,food,100,lunch", "2,2024-03-01,rent,500,")
 		if got := r.ToCSV(); got != want {
 			t.Errorf("ToCSV() = %q, want %q", got, want)
 		}
 	})
 	t.Run("boş depo için ToCSV yalnızca başlık satırını verir", func(t *testing.T) {
-		if got := product.NewOutlayRepo().ToCSV(); got != "id,day,category,cents" {
+		if got := product.NewOutlayRepo().ToCSV(); got != "id,day,category,cents,note" {
 			t.Errorf("ToCSV() = %q, want header only", got)
 		}
 	})
@@ -209,44 +256,78 @@ func TestOutlayRepo(t *testing.T) {
 			t.Errorf("round trip len=%d, want 3", n)
 		}
 	})
+	t.Run("FromCSV ToCSV ile yazılan notları aynen geri okur", func(t *testing.T) {
+		r := product.NewOutlayRepo()
+		addAll(t, r,
+			mustOutlayNote(t, 1, "2024-03-05", "food", 100, "lunch"),
+			mustOutlayNote(t, 2, "2024-01-10", "rent", 500, ""),
+			mustOutlayNote(t, 3, "2024-03-05", "food", 30, "a b;c"))
+		back, err := product.FromCSV(r.ToCSV())
+		if err != nil {
+			t.Fatalf("FromCSV unexpected error: %v", err)
+		}
+		notes := map[int]string{}
+		for _, o := range back.All() {
+			notes[o.ID] = o.Note
+		}
+		if notes[1] != "lunch" || notes[2] != "" || notes[3] != "a b;c" || len(notes) != 3 {
+			t.Errorf("notes after round trip = %v", notes)
+		}
+	})
+	t.Run("FromCSV 5 sütunlu satırdaki notu Note alanına okur", func(t *testing.T) {
+		back, err := product.FromCSV(lines(csvHdr, "7,2024-03-05,food,100,lunch"))
+		if err != nil {
+			t.Fatalf("FromCSV unexpected error: %v", err)
+		}
+		all := back.All()
+		if len(all) != 1 || all[0].ID != 7 || all[0].Note != "lunch" {
+			t.Errorf("All() = %+v, want ID 7 with note lunch", all)
+		}
+	})
+	t.Run("eski 4 sütunlu başlık FromCSV ile ErrBadCSV verir", func(t *testing.T) {
+		_, err := product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,food,100"))
+		if !errors.Is(err, product.ErrBadCSV) {
+			t.Errorf("old header err=%v, want ErrBadCSV", err)
+		}
+	})
 	t.Run("başlık farklıysa FromCSV ErrBadCSV verir", func(t *testing.T) {
 		_, err := product.FromCSV(lines("ID,day,category,cents", "1,2024-03-05,food,100"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("err=%v, want ErrBadCSV", err)
 		}
 	})
-	t.Run("satırda 3 veya 5 alan varsa ErrBadCSV verir", func(t *testing.T) {
-		_, err := product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,food"))
+	t.Run("satırda 4 veya 6 alan varsa ErrBadCSV verir", func(t *testing.T) {
+		_, err := product.FromCSV(lines(csvHdr, "1,2024-03-05,food,100"))
 		if !errors.Is(err, product.ErrBadCSV) {
-			t.Errorf("3 fields err=%v, want ErrBadCSV", err)
+			t.Errorf("4 fields err=%v, want ErrBadCSV", err)
 		}
-		_, err = product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,food,100,x"))
+		_, err = product.FromCSV(lines(csvHdr, "1,2024-03-05,food,100,x,y"))
 		if !errors.Is(err, product.ErrBadCSV) {
-			t.Errorf("5 fields err=%v, want ErrBadCSV", err)
+			t.Errorf("6 fields err=%v, want ErrBadCSV", err)
 		}
 	})
 	t.Run("sayı alanı tam sayı değilse ErrBadCSV verir", func(t *testing.T) {
-		_, err := product.FromCSV(lines("id,day,category,cents", "x,2024-03-05,food,100"))
+		_, err := product.FromCSV(lines(csvHdr, "x,2024-03-05,food,100,"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("non-integer id err=%v, want ErrBadCSV", err)
 		}
-		_, err = product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,food,1.5"))
+		_, err = product.FromCSV(lines(csvHdr, "1,2024-03-05,food,1.5,"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("non-integer cents err=%v, want ErrBadCSV", err)
 		}
 	})
 	t.Run("geçersiz kayıt içeren CSV ErrBadCSV verir", func(t *testing.T) {
-		_, err := product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,Food,100"))
+		_, err := product.FromCSV(lines(csvHdr, "1,2024-03-05,Food,100,"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("bad category err=%v, want ErrBadCSV", err)
 		}
-		_, err = product.FromCSV(lines("id,day,category,cents", "1,2024-13-05,food,100"))
+		_, err = product.FromCSV(lines(csvHdr, "1,2024-13-05,food,100,"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("bad day err=%v, want ErrBadCSV", err)
 		}
 	})
 	t.Run("tekrar eden id içeren CSV ErrBadCSV verir", func(t *testing.T) {
-		_, err := product.FromCSV(lines("id,day,category,cents", "1,2024-03-05,food,100", "1,2024-03-06,rent,200"))
+		_, err := product.FromCSV(lines(csvHdr, "1,2024-03-05,food,100,", "1,2024-03-06,rent,200,"))
 		if !errors.Is(err, product.ErrBadCSV) {
 			t.Errorf("repeated id err=%v, want ErrBadCSV", err)
 		}
@@ -281,7 +362,7 @@ func TestOutlayService(t *testing.T) {
 			cents    int
 		}{{"2024-13-05", "food", 100}, {"2024-03-05", "Food", 100}, {"2024-03-05", "food", 0}}
 		for _, c := range cases {
-			if _, err := svc.Record(c.day, c.cat, c.cents); !errors.Is(err, product.ErrBadOutlay) {
+			if _, err := svc.Record(c.day, c.cat, c.cents, ""); !errors.Is(err, product.ErrBadOutlay) {
 				t.Errorf("Record(%q, %q, %d) err=%v, want ErrBadOutlay", c.day, c.cat, c.cents, err)
 			}
 		}
@@ -292,6 +373,28 @@ func TestOutlayService(t *testing.T) {
 		all := svc.Repo.All()
 		if len(all) != 1 || all[0].Day != "2024-03-05" || all[0].Category != "food" || all[0].Cents != 100 {
 			t.Errorf("repo All() = %+v, want the recorded outlay", all)
+		}
+	})
+	t.Run("Record notu depoya saklar ve döndürülen kayıt notu taşır", func(t *testing.T) {
+		svc := product.NewOutlayService(product.NewOutlayRepo())
+		o, err := svc.Record("2024-03-05", "food", 100, "lunch")
+		if err != nil {
+			t.Fatalf("Record unexpected error: %v", err)
+		}
+		if o.Note != "lunch" {
+			t.Errorf("returned Note=%q, want lunch", o.Note)
+		}
+		all := svc.Repo.All()
+		if len(all) != 1 || all[0].Note != "lunch" {
+			t.Errorf("repo All() = %+v, want note lunch", all)
+		}
+	})
+	t.Run("Record geçersiz not için ErrBadOutlay verir", func(t *testing.T) {
+		svc := product.NewOutlayService(product.NewOutlayRepo())
+		for _, note := range []string{"lunch, coffee", "a" + nl + "b"} {
+			if _, err := svc.Record("2024-03-05", "food", 100, note); !errors.Is(err, product.ErrBadOutlay) {
+				t.Errorf("Record with note %q err=%v, want ErrBadOutlay", note, err)
+			}
 		}
 	})
 	t.Run("MonthTotal ayın harcamalarının toplamını verir", func(t *testing.T) {
