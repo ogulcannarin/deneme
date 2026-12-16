@@ -214,12 +214,12 @@ describe('HTTP arayüzü', () => {
     expect(typeof res.body.error).toBe('string');
   });
 
-  it('GET /links/<code>/stats 200 ve { url, hits } döner; hits başlangıçta 0 olur', () => {
+  it('GET /links/<code>/stats 200 ve { code, url, hits } döner; hits başlangıçta 0 olur', () => {
     const s = new AliasService();
     s.shorten('https://a.example', 'abc');
     const res = handle(s, { method: 'GET', path: '/links/abc/stats' });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ url: 'https://a.example', hits: 0 });
+    expect(res.body).toEqual({ code: 'abc', url: 'https://a.example', hits: 0 });
   });
 
   it('GET /links/<code>/stats tıklanma sayısını artırmaz', () => {
@@ -227,7 +227,7 @@ describe('HTTP arayüzü', () => {
     s.shorten('https://a.example', 'abc');
     handle(s, { method: 'GET', path: '/links/abc/stats' });
     const res = handle(s, { method: 'GET', path: '/links/abc/stats' });
-    expect(res.body).toEqual({ url: 'https://a.example', hits: 0 });
+    expect(res.body).toEqual({ code: 'abc', url: 'https://a.example', hits: 0 });
     expect(s.hits('abc')).toBe(0);
   });
 
@@ -238,12 +238,12 @@ describe('HTTP arayüzü', () => {
     expect(typeof res.body.error).toBe('string');
   });
 
-  it('DELETE /links/<code> 204 ve {} döner ve bağlantıyı siler', () => {
+  it('DELETE /links/<code> 200 ve { deleted: <kod> } döner ve bağlantıyı siler', () => {
     const s = new AliasService();
     s.shorten('https://a.example', 'abc');
     const res = handle(s, { method: 'DELETE', path: '/links/abc' });
-    expect(res.status).toBe(204);
-    expect(res.body).toEqual({});
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ deleted: 'abc' });
     expect(handle(s, { method: 'GET', path: '/links/abc' }).status).toBe(404);
   });
 

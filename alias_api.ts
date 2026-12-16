@@ -56,7 +56,7 @@ function stats(service: AliasService, code: string): Res {
   try {
     const url = service.target(code);
     const hits = service.hits(code);
-    return { status: 200, body: { url, hits } };
+    return { status: 200, body: { code, url, hits } };
   } catch (e) {
     if (e instanceof NotFoundError) {
       return notFound(e.message);
@@ -68,7 +68,7 @@ function stats(service: AliasService, code: string): Res {
 function removeLink(service: AliasService, code: string): Res {
   try {
     service.remove(code);
-    return { status: 204, body: {} };
+    return { status: 200, body: { deleted: code } };
   } catch (e) {
     if (e instanceof NotFoundError) {
       return notFound(e.message);
