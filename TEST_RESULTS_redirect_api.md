@@ -2,15 +2,16 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `redirect_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (tsf56bbce9ff96).
+- Tests: `redirect_api_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (tsd67f30ffd39b).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 42 passed, 0 failed.
+- Result: 45 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
-| TestHandleRedirect > DELETE 204 ve boş olmayan gövde döner, kod silinir | passed |
+| TestHandleRedirect > DELETE 200 ve {deleted: kod} gövdesi döner, kod silinir | passed |
 | TestHandleRedirect > DELETE bilinmeyen kod 404 ve error alanı döner | passed |
+| TestHandleRedirect > DELETE sonrası stats 404 ve error alanı döner | passed |
 | TestHandleRedirect > GET bilinmeyen kod 404 ve error alanı döner | passed |
 | TestHandleRedirect > GET ile bir tıklama sayılır | passed |
 | TestHandleRedirect > GET kod 302 ve location adresi döner | passed |
@@ -22,6 +23,8 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestHandleRedirect > POST url eksikken 400 ve metin dolu error alanı döner | passed |
 | TestHandleRedirect > stats 200, url ve int hits döner | passed |
 | TestHandleRedirect > stats bilinmeyen kod 404 döner | passed |
+| TestHandleRedirect > stats bir tıklamadan sonra hits 1 döner ve tıklamayı artırmaz | passed |
+| TestHandleRedirect > stats gövdesi tam olarak code, url ve hits anahtarlarını taşır | passed |
 | TestHandleRedirect > stats tıklamayı saymaz | passed |
 | TestHandleRedirect > tanımsız yöntem ve yollar 404 döner ve hata metni taşır | passed |
 | TestResolveHitsURLRemove > Hits iki tıklamadan sonra 2 döner ve çağrı sayıyı değiştirmez | passed |
