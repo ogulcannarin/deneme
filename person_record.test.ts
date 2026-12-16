@@ -267,4 +267,64 @@ describe('PersonService', () => {
     expect(() => s.importText('1|Veli|' + PH2 + '\nx|Bad|' + PH3)).toThrow(RangeError);
     expect(s.repo.dump()).toBe(before);
   });
+
+  it('PersonService.search telefon ön ekiyle eşleşen kişiyi döndürür', () => {
+    const s = new PersonService(new PersonRepo());
+    s.register('Ali', PH1);
+    s.register('Zeynep', PH2);
+    expect(s.search('+905550000002').map((p) => p.id)).toEqual([2]);
+    expect(s.search('+9055500').map((p) => p.id)).toEqual([1, 2]);
+  });
+
+  it('PersonService.search telefon önekini harfi harfine karşılaştırır; "905" ile "+905..." telefonu eşleşmez', () => {
+    const s = new PersonService(new PersonRepo());
+    s.register('Ali', PH1);
+    expect(s.search('905')).toEqual([]);
+    expect(s.search('+90555').map((p) => p.id)).toEqual([1]);
+  });
+
+  it('PersonService.search hem adı hem telefonu eşleşen kişiyi sonuçta bir kez döndürür', () => {
+    const s = new PersonService(new PersonRepo());
+    s.register('+905', PH1);
+    const result = s.search('+905');
+    expect(result.map((p) => p.id)).toEqual([1]);
+  });
+
+  it("PersonService.search ad veya telefonla eşleşen kişileri ada, eşitlikte id'ye göre sıralar", () => {
+    const s = new PersonService(new PersonRepo());
+    s.repo.add(new Person(1, 'Zeki', PH1));
+    s.repo.add(new Person(2, 'Ali', PH2));
+    s.repo.add(new Person(3, 'Ali', PH3));
+    expect(s.search('+9055500').map((p) => p.id)).toEqual([2, 3, 1]);
+  });
+
+  it('PersonService.remove id\'li kişiyi siler; sonra repo.get NotFoundError fırlatır', () => {
+    const s = new PersonService(new PersonRepo());
+    const p = s.register('Ali', PH1);
+    s.remove(p.id);
+    expect(() => s.repo.get(p.id)).toThrow(NotFoundError);
+  });
+
+  it('PersonService.remove silinen kişiyi arama sonuçlarından çıkarır', () => {
+    const s = new PersonService(new PersonRepo());
+    const p = s.register('Ali', PH1);
+    s.register('Veli', PH2);
+    s.remove(p.id);
+    expect(s.search('').map((x) => x.id)).toEqual([2]);
+  });
+
+  it('PersonService.remove olmayan id için NotFoundError fırlatır', () => {
+    const s = new PersonService(new PersonRepo());
+    s.register('Ali', PH1);
+    expect(() => s.remove(42)).toThrow(NotFoundError);
+  });
+
+  it('PersonService.remove yalnız verilen id\'li kişiyi siler, diğer kişiler kalır', () => {
+    const s = new PersonService(new PersonRepo());
+    s.register('Ali', PH1);
+    s.register('Veli', PH2);
+    s.register('Can', PH3);
+    s.remove(2);
+    expect(s.repo.all().map((p) => p.id)).toEqual([1, 3]);
+  });
 });
