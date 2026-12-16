@@ -54,4 +54,25 @@ export class LessonService {
     const lesson = this.repo.get(code);
     return Math.max(0, lesson.seats - this.repo.students(code).length);
   }
+
+  transfer(student: string, fromCode: string, toCode: string): void {
+    const fromLesson = this.repo.get(fromCode);
+    const toLesson = this.repo.get(toCode);
+    const fromStudents = this.repo.students(fromCode);
+    if (!fromStudents.includes(student)) {
+      throw new RangeError("student not enrolled");
+    }
+    const toStudents = this.repo.students(toCode);
+    if (toStudents.includes(student)) {
+      throw new RangeError("student already enrolled");
+    }
+    if (toStudents.length >= toLesson.seats) {
+      throw new RangeError("lesson is full");
+    }
+    void fromLesson;
+    const newFrom = fromStudents.filter((s) => s !== student);
+    const newTo = [...toStudents, student];
+    this.repo.setStudents(fromCode, newFrom);
+    this.repo.setStudents(toCode, newTo);
+  }
 }
