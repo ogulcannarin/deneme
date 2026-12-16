@@ -8,6 +8,7 @@ Layers in this module:
     soft delete, valuation, comparison and similarity search).
 '''
 
+import re
 import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -27,6 +28,7 @@ MIN_COMPARE_IDS = 2
 MAX_COMPARE_IDS = 5
 CENT = Decimal('0.01')
 MEMORY_DB = ':memory:'
+PRICE_TEXT_PATTERN = re.compile(r'[+-]?[0-9]+(\.[0-9]+)?')
 
 FUEL_MULTIPLIERS = {
     'petrol': Decimal('1.00'),
@@ -140,6 +142,36 @@ def validate_price(value: Any) -> Decimal:
     if quantized <= 0:
         raise ValueError('price must be greater than zero')
     return quantized
+
+
+def _normalize_price_bound(name: str, value: Any) -> Optional[Decimal]:
+    '''Normalize an optional list price bound to a non-negative finite Decimal.
+
+    None means no bound. Accepts Decimal, int and plain decimal text. Rejects bool,
+    float, non-numeric or non-finite text, and negative values.
+    '''
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(name + ' must not be a boolean')
+    if isinstance(value, float):
+        raise ValueError(name + ' must be a Decimal, integer or numeric text; floats are not accepted')
+    if _is_int(value):
+        amount = Decimal(value)
+    elif isinstance(value, Decimal):
+        amount = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not PRICE_TEXT_PATTERN.fullmatch(text):
+            raise ValueError(name + ' must be a numeric text such as 1500.50')
+        amount = Decimal(text)
+    else:
+        raise ValueError(name + ' must be a Decimal, integer or numeric text')
+    if not amount.is_finite():
+        raise ValueError(name + ' must be a finite number')
+    if amount < 0:
+        raise ValueError(name + ' must not be negative')
+    return amount
 
 
 def _ensure_mapping(data: Any) -> Mapping:
@@ -312,18 +344,21 @@ class VehicleRepository:
             sql += ' AND deleted = 0'
         return self._conn.execute(sql, (vehicle_id,)).fetchone()
 
-    def search_vehicles(self, filters: Mapping, limit: int, offset: int) -> List[sqlite3.Row]:
+    def search_vehicles(self, filters: Mapping, limit: Optional[int], offset: int) -> List[sqlite3.Row]:
         '''Return active vehicles matching exact-match filters, ordered by id.
 
         Column names come only from the internal literal filter keys; values are bound parameters.
+        When limit is None no LIMIT clause is applied and offset is ignored.
         '''
         conditions = ['deleted = 0']
         params: List[Any] = []
         for column in sorted(filters):
             conditions.append(column + ' = ?')
             params.append(filters[column])
-        sql = 'SELECT * FROM vehicles WHERE ' + ' AND '.join(conditions) + ' ORDER BY id LIMIT ? OFFSET ?'
-        params.extend([limit, offset])
+        sql = 'SELECT * FROM vehicles WHERE ' + ' AND '.join(conditions) + ' ORDER BY id'
+        if limit is not None:
+            sql += ' LIMIT ? OFFSET ?'
+            params.extend([limit, offset])
         return self._conn.execute(sql, params).fetchall()
 
     def fetch_active_rows(self) -> List[sqlite3.Row]:
@@ -377,12 +412,20 @@ class VehicleService:
 
     def list_vehicles(self, *, brand: Optional[str] = None, fuel_type: Optional[str] = None,
                       body_type: Optional[str] = None, limit: int = DEFAULT_LIST_LIMIT,
-                      offset: int = 0, transmission: Optional[str] = None) -> List[Dict[str, Any]]:
-        '''List active vehicles with exact-match filters and limit/offset paging.'''
+                      offset: int = 0, transmission: Optional[str] = None,
+                      min_price: Any = None, max_price: Any = None) -> List[Dict[str, Any]]:
+        '''List active vehicles with exact-match filters, an optional inclusive price range and limit/offset paging.
+
+        Price bounds are applied before limit/offset, so paging runs over the filtered list.
+        '''
         if not _is_int(limit) or limit < 0:
             raise ValueError('limit must be a non-negative integer')
         if not _is_int(offset) or offset < 0:
             raise ValueError('offset must be a non-negative integer')
+        low = _normalize_price_bound('min_price', min_price)
+        high = _normalize_price_bound('max_price', max_price)
+        if low is not None and high is not None and low > high:
+            raise ValueError('min_price must not be greater than max_price')
         filters: Dict[str, str] = {}
         if brand is not None:
             filters['brand'] = validate_text('brand', brand)
@@ -392,8 +435,20 @@ class VehicleService:
             filters['body_type'] = validate_enum('body_type', body_type)
         if transmission is not None:
             filters['transmission'] = validate_enum('transmission', transmission)
-        rows = self._repo.search_vehicles(filters, limit, offset)
-        return [_view_from_row(row) for row in rows]
+        if low is None and high is None:
+            rows = self._repo.search_vehicles(filters, limit, offset)
+            return [_view_from_row(row) for row in rows]
+        matching = self._repo.search_vehicles(filters, None, 0)
+        selected = []
+        for row in matching:
+            price = Decimal(row['price'])
+            if low is not None and price < low:
+                continue
+            if high is not None and price > high:
+                continue
+            selected.append(row)
+        page = selected[offset:offset + limit]
+        return [_view_from_row(row) for row in page]
 
     def update(self, vehicle_id: int, data: Mapping) -> Dict[str, Any]:
         '''Partially update an active vehicle; only supplied keys change.
@@ -472,15 +527,21 @@ class VehicleService:
         return {'vehicles': vehicles, 'differing_fields': differing}
 
     def find_similar(self, vehicle_id: int, *, limit: int = DEFAULT_SIMILAR_LIMIT) -> List[Dict[str, Any]]:
-        '''Return up to limit active vehicles ranked by weighted similarity to the source.'''
+        '''Return up to limit active vehicles ranked by weighted similarity to the source.
+
+        The source vehicle itself is excluded. Ties are broken by id.
+        '''
         if not _is_int(limit) or limit < 1:
             raise ValueError('limit must be a positive integer')
         source_row = self._active_row(vehicle_id)
         source_id = int(source_row['id'])
         source = _record_from_row(source_row)
-        candidates = [
-            _view_from_row(row) for row in self._repo.fetch_active_rows()
-            if int(row['id']) != source_id
-        ]
-        candidates.sort(key=lambda view: (similarity_distance(source, view), view['id']))
-        return candidates[:limit]
+        candidates = []
+        for row in self._repo.fetch_active_rows():
+            candidate_id = int(row['id'])
+            if candidate_id == source_id:
+                continue
+            distance = similarity_distance(source, _record_from_row(row))
+            candidates.append((distance, candidate_id, row))
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        return [_view_from_row(row) for _, _, row in candidates[:limit]]

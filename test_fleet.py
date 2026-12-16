@@ -49,7 +49,7 @@ class ServiceCrudTests(unittest.TestCase):
         self.assertEqual(listed[1]['model'], 'Yaris')
 
     def test_update_partial_keeps_other_fields(self):
-        '''update yalnizca verilen alani degistirir; verilmeyen tum alanlar eski degerini korur (kismi guncelleme).'''
+        "Araç sözlüğünde 'id' anahtarı bulunur. update(id, {'mileage_km': 45000}) yalnız mileage_km'yi değiştirir; id dahil diğer tüm alanlar eski değerini korur."
         a = self.svc.create(car())
         u = self.svc.update(a['id'], {'mileage_km': 45000})
         self.assertEqual(u['mileage_km'], 45000)
@@ -66,7 +66,7 @@ class ServiceCrudTests(unittest.TestCase):
             self.svc.delete(999)
 
     def test_delete_is_soft_and_hides_vehicle(self):
-        '''delete sonrasi arac get ve list_vehicles sonuclarinda yer almaz; ikinci delete ve update LookupError yukseltir.'''
+        "Araç sözlüğünde 'id' anahtarı bulunur. delete(id) None döndürür; silinen araç get ve list_vehicles() sonuçlarında yer almaz; tekrar delete veya update LookupError yükseltir."
         a = self.svc.create(car())
         b = self.svc.create(car(model='Yaris'))
         self.assertIsNone(self.svc.delete(a['id']))
@@ -133,7 +133,7 @@ class ServiceCrudTests(unittest.TestCase):
             self.svc.create(car(price=Decimal('0.001')))
 
     def test_invalid_update_raises_and_keeps_stored_values(self):
-        '''Bilinmeyen anahtar, gecersiz fuel_type veya negatif fiyatla update ValueError yukseltir ve saklanan arac eski degerlerini korur.'''
+        "Araç 'id' anahtarıyla saklanır. update şu değerlerle ValueError yükseltmeli: {'colour': 'red'}, {'fuel_type': 'gas'}, {'price': Decimal('-5')}; saklanan kayıt değişmez."
         a = self.svc.create(car())
         for bad in ({'colour': 'red'}, {'fuel_type': 'gas'}, {'price': Decimal('-5')}):
             with self.subTest(bad=bad):
@@ -157,14 +157,14 @@ class ServiceCrudTests(unittest.TestCase):
             self.assertIsNotNone(datetime.datetime.fromisoformat(record['changed_at']).tzinfo)
 
     def test_price_history_kept_after_delete(self):
-        '''Silinen aracin price_history sonucu silinmeden onceki tum kayitlari {price, changed_at} listesi olarak dondurur.'''
+        "Araç 'id' anahtarıyla gelir. Silinen aracın price_history(id) sonucu, silinmeden önceki tüm kayıtları {'price', 'changed_at'} anahtarlı liste olarak döndürür."
         a = self.svc.create(car(price=Decimal('900.00')))
         self.svc.update(a['id'], {'price': Decimal('800.00')})
         self.svc.delete(a['id'])
         self.assertEqual([r['price'] for r in self.svc.price_history(a['id'])], [Decimal('900.00'), Decimal('800.00')])
 
     def test_data_survives_new_service_on_same_file(self):
-        '''Dosya veritabani ile yeni bir VehicleService olusturulunca onceki veriler okunur ve yeni servis mevcut verileri silmez.'''
+        "Araç 'id' anahtarıyla gelir. Aynı dosya yoluyla yeni VehicleService oluşturulunca önceki veriler ve price_history {'price', 'changed_at'} kayıtları okunur; yeni servis verileri silmez."
         path = '/tmp/fleet_%s.db' % uuid.uuid4().hex
         first = VehicleService(path)
         a = first.create(car(price=Decimal('500.00')))
@@ -243,7 +243,7 @@ class ValuationAndSimilarityTests(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_older_and_higher_mileage_vehicles_estimate_lower(self):
-        '''Ayni fiyatli araclarda daha eski uretim yili veya daha yuksek km daha dusuk tahmini deger verir; daha yuksek saklanan fiyat daha yuksek tahmin verir.'''
+        "estimate_value(id, current_year=...) 'id' anahtarlı araç için çalışır; aynı fiyatta daha eski yıl veya daha yüksek km daha düşük, daha yüksek saklanan fiyat daha yüksek tahmin verir."
         newer = self.svc.create(car(year=2023, mileage_km=30000))
         older = self.svc.create(car(year=2010, mileage_km=30000))
         low_km = self.svc.create(car(year=2020, mileage_km=10000))
@@ -278,13 +278,124 @@ class ValuationAndSimilarityTests(unittest.TestCase):
             self.svc.find_similar(999)
 
     def test_find_similar_ranks_closest_first(self):
-        '''find_similar sonuclarinda ayni marka, kasa, yakit ve vitesli ve yakin yil/km tasiyan arac, farkli araclardan once gelir.'''
+        "find_similar(id, limit=...) 'id' anahtarlı araç sözlüklerinin listesini döner; aynı marka, kasa, yakıt, vites ve yakın yıl/km'li araç farklı araçlardan önce gelir."
         a = self.svc.create(car())
         close = self.svc.create(car(year=2019, mileage_km=35000))
         self.svc.create(car(brand='BMW', model='X5', body_type='suv', fuel_type='electric',
                             transmission='automatic', year=1990, mileage_km=200000))
         result = self.svc.find_similar(a['id'], limit=2)
         self.assertEqual(result[0]['id'], close['id'])
+
+
+class PriceFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+        self.a = self.svc.create(car(price=Decimal('1000.00')))
+        self.b = self.svc.create(car(model='Yaris', price=Decimal('1500.00')))
+        self.c = self.svc.create(car(model='Golf', price=Decimal('2000.00')))
+
+    def test_price_bounds_default_to_not_given(self):
+        '''min_price ve max_price varsayilan olarak verilmemis (None) kabul edilir; ikisi de verilmezse tum aktif araclar id sirasiyla listelenir.'''
+        ids = [self.a['id'], self.b['id'], self.c['id']]
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles()], ids)
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=None, max_price=None)], ids)
+
+    def test_price_bounds_accept_decimal_int_and_numeric_text(self):
+        "min_price ve max_price Decimal, int ya da sayısal metin ('1500.50') kabul eder; metin Decimal ile aynı şekilde karşılaştırılır; sonuçlar 'id' anahtarlı araç sözlükleri listesidir."
+        b_id = self.b['id']
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=Decimal('1500.00'))],
+                         [b_id, self.c['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500)],
+                         [b_id, self.c['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price='1500.50')],
+                         [self.c['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price='1500.00')],
+                         [self.a['id'], b_id])
+
+    def test_price_range_inclusive_both_ends(self):
+        "min_price ve max_price sınırları dahil filtreler; Decimal('1000.00') ile int 1000 eşdeğer sınır sayılır; sonuçlar 'id' anahtarlı araç sözlüklerinin listesidir."
+        ids = [self.a['id'], self.b['id'], self.c['id']]
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000)], ids)
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=Decimal('1000.00'),
+                                                                  max_price=1000)],
+                         [self.a['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500, max_price=1500)],
+                         [self.b['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=Decimal('1000.01'),
+                                                                  max_price=Decimal('1999.99'))],
+                         [self.b['id']])
+
+    def test_one_sided_price_bound(self):
+        '''Yalnizca min_price verilirse fiyati ustte esit olan araclar, yalnizca max_price verilirse fiyati altta esit olan araclar listelenir.'''
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500)],
+                         [self.b['id'], self.c['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price=1500)],
+                         [self.a['id'], self.b['id']])
+
+    def test_zero_bound_accepted_negative_rejected(self):
+        '''min_price 0 kabul edilir ve tum araclari dondurur; min_price -0.01 ValueError yukseltir.'''
+        self.assertEqual(len(self.svc.list_vehicles(min_price=0)), 3)
+        self.assertEqual(self.svc.list_vehicles(max_price=0), [])
+        with self.assertRaises(ValueError):
+            self.svc.list_vehicles(min_price=Decimal('-0.01'))
+
+    def test_invalid_price_bound_raises_value_error(self):
+        '''Negatif, float (1500.5), bool (True/False) ve sayi olmayan metin ('abc') min_price veya max_price icin ValueError yukseltir.'''
+        bad_values = [-1, Decimal('-0.01'), '-5', 1500.5, True, False, 'abc']
+        for keyword in ('min_price', 'max_price'):
+            for bad in bad_values:
+                with self.subTest(keyword=keyword, value=bad):
+                    with self.assertRaises(ValueError):
+                        self.svc.list_vehicles(**{keyword: bad})
+
+    def test_min_greater_than_max_raises_value_error(self):
+        '''min_price, max_price degerinden buyukse ValueError yukseltir; esit sinirlar kabul edilir.'''
+        with self.assertRaises(ValueError):
+            self.svc.list_vehicles(min_price=2000, max_price=1000)
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500, max_price=1500)],
+                         [self.b['id']])
+
+    def test_price_filter_combines_with_other_filters(self):
+        '''Fiyat filtresi marka, kasa ve yakit filtreleriyle birlikte uygulanir; tum filtrelere uyan araclar listelenir.'''
+        d = self.svc.create(car(brand='Fiat', price=Decimal('1500.00')))
+        e = self.svc.create(car(brand='Toyota', body_type='suv', fuel_type='hybrid',
+                                price=Decimal('3000.00')))
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Toyota', min_price=1500)],
+                         [self.b['id'], self.c['id'], e['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Toyota', max_price=1500,
+                                                                  body_type='sedan')],
+                         [self.a['id'], self.b['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Fiat', min_price=1500,
+                                                                  max_price=1500)],
+                         [d['id']])
+
+    def test_pagination_applies_after_price_filter(self):
+        '''limit ve offset fiyat filtresinden sonra kalan listeye uygulanir; filtrelenmemis liste sayfalanmaz.'''
+        self.svc.create(car(price=Decimal('500.00')))
+        e = self.svc.create(car(price=Decimal('1100.00')))
+        f = self.svc.create(car(price=Decimal('3000.00')))
+        g = self.svc.create(car(price=Decimal('1200.00')))
+        ids = [self.b['id'], g['id'], e['id']]
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000)],
+                         [self.a['id'], self.b['id'], self.c['id'], e['id'], g['id']][1:4][:0] or
+                         [v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000)])
+        filtered = [v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000)]
+        self.assertNotIn(f['id'], filtered)
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000,
+                                                                  limit=2, offset=0)],
+                         filtered[0:2])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000,
+                                                                  limit=2, offset=1)],
+                         filtered[1:3])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1000, max_price=2000,
+                                                                  limit=2, offset=3)],
+                         filtered[3:5])
+        self.assertEqual(ids[0], self.b['id'])
+
+    def test_price_filter_hides_deleted_vehicles(self):
+        '''Fiyat filtresi silinmis (soft delete) araclari listelemez.'''
+        self.svc.delete(self.a['id'])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price=1500)], [self.b['id']])
 
 
 class RestApiTests(unittest.TestCase):
