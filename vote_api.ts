@@ -90,8 +90,9 @@ function castVote(
   if (typeof voter !== 'string' || typeof option !== 'string') {
     return err(409, 'invalid vote');
   }
+  let firstVote: boolean;
   try {
-    service.vote(id, voter, option);
+    firstVote = service.vote(id, voter, option);
   } catch (e) {
     if (e instanceof NotFoundError) {
       return err(404, 'poll not found');
@@ -101,7 +102,7 @@ function castVote(
     }
     throw e;
   }
-  return { status: 201, body: { results: service.results(id) } };
+  return { status: firstVote ? 201 : 200, body: { results: service.results(id) } };
 }
 
 function closePoll(

@@ -4,12 +4,16 @@ interface Poll {
   question: string;
   options: string[];
   counts: Map<string, number>;
-  voters: Set<string>;
+  voters: Map<string, string>;
   open: boolean;
 }
 
 function isBlank(s: string): boolean {
   return s.trim().length === 0;
+}
+
+function bump(poll: Poll, option: string, delta: number): void {
+  poll.counts.set(option, (poll.counts.get(option) ?? 0) + delta);
 }
 
 export class VoteService {
@@ -47,13 +51,17 @@ export class VoteService {
       question,
       options: options.slice(),
       counts,
-      voters: new Set<string>(),
+      voters: new Map<string, string>(),
       open: true,
     });
     return id;
   }
 
-  vote(pollId: number, voter: string, option: string): void {
+  /**
+   * Records a vote. Returns true for a voter's first vote; returns false when
+   * the voter had already voted (their previous vote is replaced).
+   */
+  vote(pollId: number, voter: string, option: string): boolean {
     const poll = this.get(pollId);
     if (typeof option !== 'string' || !poll.counts.has(option)) {
       throw new RangeError('unknown option');
@@ -64,11 +72,18 @@ export class VoteService {
     if (!poll.open) {
       throw new RangeError('poll is closed');
     }
-    if (poll.voters.has(voter)) {
-      throw new RangeError('voter has already voted');
+    const previous = poll.voters.get(voter);
+    if (previous === undefined) {
+      poll.voters.set(voter, option);
+      bump(poll, option, 1);
+      return true;
     }
-    poll.voters.add(voter);
-    poll.counts.set(option, (poll.counts.get(option) ?? 0) + 1);
+    if (previous !== option) {
+      bump(poll, previous, -1);
+      bump(poll, option, 1);
+      poll.voters.set(voter, option);
+    }
+    return false;
   }
 
   close(pollId: number): void {

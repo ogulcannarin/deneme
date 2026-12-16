@@ -75,10 +75,60 @@ describe('VoteService', () => {
     expect(() => svc.vote(id, '  ', 'elma')).toThrow(RangeError);
   });
 
-  it('vote aynı seçmen aynı ankete ikinci kez oy verirse RangeError fırlatır ve sayım değişmez', () => {
+  it('vote aynı seçmen farklı bir seçeneğe yeniden oy verirse hata fırlatmaz, eski oyu geri alır ve yeni seçeneği sayar', () => {
     const svc = new VoteService();
     const id = svc.create('Soru?', ['elma', 'armut']);
     svc.vote(id, 'Ali', 'elma');
+    expect(() => svc.vote(id, 'Ali', 'armut')).not.toThrow();
+    expect(svc.results(id)).toEqual({ elma: 0, armut: 1 });
+  });
+
+  it('vote ilk oyda true, aynı seçmenin sonraki oyunda false döndürür', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    expect(svc.vote(id, 'Ali', 'elma')).toBe(true);
+    expect(svc.vote(id, 'Ali', 'armut')).toBe(false);
+  });
+
+  it('vote aynı seçmen aynı seçeneğe yeniden oy verirse sayım değişmez', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    svc.vote(id, 'Ali', 'elma');
+    svc.vote(id, 'Ali', 'elma');
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('vote aynı seçmen oyunu değiştirdikten sonra tekrar değiştirebilir', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    svc.vote(id, 'Ali', 'elma');
+    svc.vote(id, 'Ali', 'armut');
+    svc.vote(id, 'Ali', 'elma');
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('vote bir seçmenin oy değişikliği diğer seçmenlerin oylarını etkilemez', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    svc.vote(id, 'Ali', 'elma');
+    svc.vote(id, 'Ayşe', 'elma');
+    svc.vote(id, 'Ali', 'armut');
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 1 });
+  });
+
+  it('vote oy değiştirirken bilinmeyen seçenek RangeError fırlatır ve eski oy korunur', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    svc.vote(id, 'Ali', 'elma');
+    expect(() => svc.vote(id, 'Ali', 'kiraz')).toThrow(RangeError);
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('vote kapalı anket: oy değiştirme RangeError fırlatır ve sayım değişmez', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    svc.vote(id, 'Ali', 'elma');
+    svc.close(id);
     expect(() => svc.vote(id, 'Ali', 'armut')).toThrow(RangeError);
     expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
   });
@@ -208,6 +258,54 @@ describe('handle', () => {
     expect(res.body).toEqual({ results: { elma: 1, armut: 0 } });
   });
 
+  it('POST /polls/<id>/votes ilk oyda 201 döndürür, oy değişikliğinde 200 döndürür', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    const first = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    expect(first.status).toBe(201);
+    const change = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'armut' });
+    expect(change.status).toBe(200);
+    expect(change.body).toEqual({ results: { elma: 0, armut: 1 } });
+  });
+
+  it('POST /polls/<id>/votes oy değişikliğinde 200 ve güncel { results } döndürür', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut', 'kiraz']);
+    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ayşe', option: 'elma' });
+    const res = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'kiraz' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ results: { elma: 1, armut: 0, kiraz: 1 } });
+  });
+
+  it('POST /polls/<id>/votes aynı seçeneğe yeniden oy verirse 200 ve değişmeyen { results } döndürür', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    const res = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ results: { elma: 1, armut: 0 } });
+  });
+
+  it('POST /polls/<id>/votes kapalı anket için oy değişikliği 409 döndürür ve sayım değişmez', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    call(svc, 'POST', `/polls/${id}/close`);
+    const res = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'armut' });
+    expect(res.status).toBe(409);
+    expect(call(svc, 'GET', `/polls/${id}`).body['results']).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('POST /polls/<id>/votes oy değişikliğinde bilinmeyen seçenek 409 döndürür ve eski oy korunur', () => {
+    const svc = new VoteService();
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'elma' });
+    const res = call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'kiraz' });
+    expect(res.status).toBe(409);
+    expect(call(svc, 'GET', `/polls/${id}`).body['results']).toEqual({ elma: 1, armut: 0 });
+  });
+
   it('POST /polls/<id>/votes olmayan anket için 404 döndürür', () => {
     const svc = new VoteService();
     const res = call(svc, 'POST', '/polls/99/votes', { voter: 'Ali', option: 'elma' });
@@ -219,8 +317,6 @@ describe('handle', () => {
     const id = svc.create('Soru?', ['elma', 'armut']);
     expect(call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Ali', option: 'kiraz' }).status).toBe(409);
     expect(call(svc, 'POST', `/polls/${id}/votes`, { voter: '', option: 'elma' }).status).toBe(409);
-    call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Veli', option: 'elma' });
-    expect(call(svc, 'POST', `/polls/${id}/votes`, { voter: 'Veli', option: 'armut' }).status).toBe(409);
   });
 
   it('POST /polls/<id>/votes eksik veya yanlış tipte alanla 409 döndürür', () => {
