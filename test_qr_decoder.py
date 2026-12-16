@@ -279,6 +279,16 @@ def _copy(m):
     return [row[:] for row in m]
 
 
+def _frame(m, w):
+    n = len(m)
+    t = n + 2 * w
+    out = [[0] * t for _ in range(t)]
+    for r in range(n):
+        for c in range(n):
+            out[r + w][c + w] = m[r][c]
+    return out
+
+
 class QrDecoderAcceptanceTests(unittest.TestCase):
 
     def test_metin_tipi_ve_sayisal_mod(self):
@@ -404,6 +414,53 @@ class QrDecoderAcceptanceTests(unittest.TestCase):
         m = _copy(build_symbol([('alnum', 'AC-42')], 1, 'L'))
         m[0][8] ^= 1
         self.assertEqual(decode_matrix(m), 'AC-42')
+
+    def test_sessiz_bolge_cerceve_atilir(self):
+        'Dort kenari de ayni genislikte tamamen 0 olan cerceve (genislik 1 ve 4) atilir; icerideki v1-L AC-42 sembolu AC-42 olarak cozulur.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        self.assertEqual(decode_matrix(_frame(m, 1)), 'AC-42')
+        self.assertEqual(decode_matrix(_frame(m, 4)), 'AC-42')
+
+    def test_sessiz_bolge_buyuk_cerceve(self):
+        'Genislik 10 olan sessiz bolge cercevesi atilir: v1-Q 2024 sembolu 41x41 matristen 2024 olarak cozulur.'
+        m = build_symbol([('num', '2024')], 1, 'Q')
+        self.assertEqual(decode_matrix(_frame(m, 10)), '2024')
+
+    def test_cerceve_kenari_dolu(self):
+        "Temiz çerçeveli sembol decode_matrix ile 'AC-42' olarak çözülür; çerçevenin sağ kenarında satır 5, sütun 24 hücresine 1 konursa ValueError verilir."
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        framed = _frame(m, 2)
+        self.assertEqual(decode_matrix(framed), 'AC-42')
+        dirty = _copy(framed)
+        dirty[5][24] = 1
+        with self.assertRaises(ValueError):
+            decode_matrix(dirty)
+
+    def test_esit_olmayan_cerceve(self):
+        'Cerceve genislikleri esit degilse (ust 1, alt 3, sol 1, sag 3) ValueError verilir; ayni sembol esit cerceveyle (2) AC-42 doner.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        self.assertEqual(decode_matrix(_frame(m, 2)), 'AC-42')
+        uneq = [[0] * 25 for _ in range(25)]
+        for r in range(21):
+            for c in range(21):
+                uneq[r + 1][c + 1] = m[r][c]
+        with self.assertRaises(ValueError):
+            decode_matrix(uneq)
+
+    def test_tamamen_sifir_matris(self):
+        'Cerceve atildiktan sonra hicbir sey kalmayan tamamen 0 matris ValueError verir; ayni sembol cerceveli (4) AC-42 doner.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        self.assertEqual(decode_matrix(_frame(m, 4)), 'AC-42')
+        with self.assertRaises(ValueError):
+            decode_matrix([[0] * 29 for _ in range(29)])
+
+    def test_kalan_boyut_gecersiz(self):
+        'Cerceve atildiktan sonra kalan boyut 23 (gecersiz) ise ValueError verilir; kalan 21 boyutlu sembol cerceveli AC-42 doner.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        self.assertEqual(decode_matrix(_frame(m, 1)), 'AC-42')
+        inner = [[1] * 23 for _ in range(23)]
+        with self.assertRaises(ValueError):
+            decode_matrix(_frame(inner, 1))
 
 
 if __name__ == '__main__':
