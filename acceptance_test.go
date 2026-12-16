@@ -16,6 +16,21 @@ func newWalletWith(t *testing.T, s string) *product.Wallet {
     return w
 }
 
+func checkHistory(t *testing.T, w *product.Wallet, want []string) {
+    t.Helper()
+    got := w.History()
+    if len(got) != len(want) {
+        t.Errorf("History() = %q, %q bekleniyordu", got, want)
+        return
+    }
+    for i := range want {
+        if got[i] != want[i] {
+            t.Errorf("History() = %q, %q bekleniyordu", got, want)
+            return
+        }
+    }
+}
+
 func TestParseAmount(t *testing.T) {
     t.Run("ParseAmount '12' girdisini 1200 kuruş olarak ve nil hata ile döndürür", func(t *testing.T) {
         c, err := product.ParseAmount("12")
@@ -245,5 +260,115 @@ func TestWallet(t *testing.T) {
         if b != product.Cents(1234) {
             t.Errorf("Balance() = %d, 1234 bekleniyordu", int64(b))
         }
+    })
+}
+
+func TestHistory(t *testing.T) {
+    t.Run("Yeni cüzdanın History sonucu boştur (uzunluk 0)", func(t *testing.T) {
+        w := product.NewWallet()
+        if h := w.History(); len(h) != 0 {
+            t.Errorf("yeni cüzdanın History() = %q, boş bekleniyordu", h)
+        }
+    })
+
+    t.Run("Başarılı Add, tutarı Cents.String ile '+' önekiyle geçmişe kaydeder: Add 12.34 geçmişi +12.34 yapar", func(t *testing.T) {
+        w := newWalletWith(t, "12.34")
+        checkHistory(t, w, []string{"+12.34"})
+    })
+
+    t.Run("Add 1.5 geçmişe +1.50 olarak kaydedilir, tutar iki ondalık basamakla yazılır", func(t *testing.T) {
+        w := newWalletWith(t, "1.5")
+        checkHistory(t, w, []string{"+1.50"})
+    })
+
+    t.Run("Başarılı Spend, tutarı '-' önekiyle geçmişe kaydeder: 12.34 eklenip 5 harcanınca geçmiş +12.34 ve -5.00 olur", func(t *testing.T) {
+        w := newWalletWith(t, "12.34")
+        if err := w.Spend("5"); err != nil {
+            t.Fatalf("Spend(\"5\") hata döndürdü: %v", err)
+        }
+        checkHistory(t, w, []string{"+12.34", "-5.00"})
+    })
+
+    t.Run("Bakiyenin tamamını harcamak (10 için 10) geçmişe -10.00 olarak kaydedilir", func(t *testing.T) {
+        w := newWalletWith(t, "10")
+        if err := w.Spend("10"); err != nil {
+            t.Fatalf("Spend(\"10\") hata döndürdü: %v", err)
+        }
+        checkHistory(t, w, []string{"+10.00", "-10.00"})
+    })
+
+    t.Run("Geçmiş işlemlerin gerçekleşme sırasını korur: Add 1, Add 2, Spend 0.5 sonrası geçmiş +1.00, +2.00, -0.50 olur", func(t *testing.T) {
+        w := product.NewWallet()
+        if err := w.Add("1"); err != nil {
+            t.Fatalf("Add(\"1\") hata döndürdü: %v", err)
+        }
+        if err := w.Add("2"); err != nil {
+            t.Fatalf("Add(\"2\") hata döndürdü: %v", err)
+        }
+        if err := w.Spend("0.5"); err != nil {
+            t.Fatalf("Spend(\"0.5\") hata döndürdü: %v", err)
+        }
+        checkHistory(t, w, []string{"+1.00", "+2.00", "-0.50"})
+    })
+
+    t.Run("Biçimi bozuk Add ('abc') hata verir ve geçmişe kayıt eklemez", func(t *testing.T) {
+        w := product.NewWallet()
+        err := w.Add("abc")
+        if !errors.Is(err, product.ErrBadAmount) {
+            t.Errorf("Add(\"abc\") err = %v, ErrBadAmount bekleniyordu", err)
+        }
+        checkHistory(t, w, []string{})
+    })
+
+    t.Run("Sıfır tutarlı Add ('0') hata verir ve geçmişe kayıt eklemez", func(t *testing.T) {
+        w := product.NewWallet()
+        err := w.Add("0")
+        if !errors.Is(err, product.ErrBadAmount) {
+            t.Errorf("Add(\"0\") err = %v, ErrBadAmount bekleniyordu", err)
+        }
+        checkHistory(t, w, []string{})
+    })
+
+    t.Run("Bakiyeyi aşan Spend (10 varken 10.01) ErrInsufficient verir ve geçmişe kayıt eklemez", func(t *testing.T) {
+        w := newWalletWith(t, "10")
+        err := w.Spend("10.01")
+        if !errors.Is(err, product.ErrInsufficient) {
+            t.Errorf("Spend(\"10.01\") err = %v, ErrInsufficient bekleniyordu", err)
+        }
+        checkHistory(t, w, []string{"+10.00"})
+    })
+
+    t.Run("Negatif Spend ('-1') hata verir ve geçmişe kayıt eklemez", func(t *testing.T) {
+        w := newWalletWith(t, "10")
+        err := w.Spend("-1")
+        if !errors.Is(err, product.ErrBadAmount) {
+            t.Errorf("Spend(\"-1\") err = %v, ErrBadAmount bekleniyordu", err)
+        }
+        checkHistory(t, w, []string{"+10.00"})
+    })
+
+    t.Run("Döndürülen History dilimindeki bir elemanı değiştirmek cüzdanın geçmişini değiştirmez", func(t *testing.T) {
+        w := newWalletWith(t, "12.34")
+        h := w.History()
+        if len(h) != 1 {
+            t.Fatalf("History() uzunluğu %d, 1 bekleniyordu", len(h))
+        }
+        h[0] = "x"
+        checkHistory(t, w, []string{"+12.34"})
+    })
+
+    t.Run("Döndürülen History dilimine eleman eklemek cüzdanın geçmişini değiştirmez", func(t *testing.T) {
+        w := newWalletWith(t, "12.34")
+        h := w.History()
+        _ = append(h, "+1.00")
+        checkHistory(t, w, []string{"+12.34"})
+    })
+
+    t.Run("Aynı tutarın iki kez Add edilmesi geçmişe iki ayrı +5.00 kaydı ekler", func(t *testing.T) {
+        w := newWalletWith(t, "5")
+        if err := w.Add("5"); err != nil {
+            t.Fatalf("Add(\"5\") hata döndürdü: %v", err)
+        }
+        checkHistory(t, w, []string{"+5.00", "+5.00"})
     })
 }
