@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `quoted_line.test.ts`, the acceptance suite the task owner approved before any code was written (ts8b2cb7504c1c).
+- Tests: `quoted_line.test.ts`, the acceptance suite the task owner approved before any code was written (ts4eb221a55cf5).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 20 passed, 0 failed.
+- Result: 32 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -16,6 +16,18 @@ Written by the delivery server from the recorded test run, not by the coding age
 | Table > bozuk tırnaklı veri satırı RangeError fırlatır | passed |
 | Table > boş satırlar atlanır ve veri satırı sayılmaz | passed |
 | Table > column adı verilen sütunun değerlerini satır sırasıyla döndürür | passed |
+| Table > columns() başlık satırındaki sütun adlarını başlık sırasıyla string dizisi olarak döndürür | passed |
+| Table > columns() ile dönen diziyi değiştirmek tablonun sonraki columns() sonucunu değiştirmez | passed |
+| Table > columns() tırnaklı başlık alanlarını parseLine ile okur ve virgül içeren adı tek alan olarak döndürür | passed |
+| Table > filter alan değerlerini kırpmaz: boşluklu alan ile kırpılmış değer eşleşmez | passed |
+| Table > filter başlıkta olmayan sütun adı için RangeError fırlatır | passed |
+| Table > filter boş string değeri boş alanla eşleşir | passed |
+| Table > filter eşleşme yoksa boş dizi döndürür | passed |
+| Table > filter her satırı o satırın tüm alan dizisi olarak döndürür | passed |
+| Table > filter karşılaştırması büyük-küçük harfe duyarlıdır | passed |
+| Table > filter tırnaklı alanın içindeki virgüllü değeri tam olarak eşleştirir | passed |
+| Table > filter veri satırı yoksa boş dizi döndürür | passed |
+| Table > filter(name, value) adı name olan sütunda değeri tam olarak value olan veri satırlarını dosyadaki sırayla döndür | passed |
 | Table > ilk satır başlıktır ve rows() başlık dışındaki veri satırlarının sayısını döndürür | passed |
 | Table > satırlar 
  karakteriyle ayrılır ve her satır bir veri satırıdır | passed |
