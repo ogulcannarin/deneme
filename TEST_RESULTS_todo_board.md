@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_feature.test.ts`, the acceptance suite the task owner approved before any code was written (ts751a9d7e224a).
+- Tests: `test_feature.test.ts`, the acceptance suite the task owner approved before any code was written (ts0413a531936a).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 17 passed, 0 failed.
+- Result: 28 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -24,5 +24,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TodoBoard.pending > pending boş panoda boş dizi döndürür | passed |
 | TodoBoard.pending > pending yalnızca tamamlanmamış görevleri döndürür | passed |
 | TodoBoard.pending > pending öncelik sırasını high, medium, low olarak uygular | passed |
+| TodoBoard.remove > remove boş panoda RangeError fırlatır | passed |
+| TodoBoard.remove > remove daha önce silinmiş bir id için RangeError fırlatır | passed |
+| TodoBoard.remove > remove id 0 için RangeError fırlatır | passed |
+| TodoBoard.remove > remove panoda olmayan id için RangeError fırlatır | passed |
+| TodoBoard.remove > remove tamamlanmış bir görevi siler ve done sayısını azaltır | passed |
+| TodoBoard.remove > remove verilen id'li görev silindiğinde diğer görevler panoda kalır | passed |
+| TodoBoard.remove > remove verilen id'li görevi panodan siler ve pending listesinde görünmez | passed |
+| TodoBoard.remove > silinen bir görevin id değeri yeni eklenen görevlere verilmez | passed |
 | TodoBoard.stats > boş panoda stats total ve done değerlerini 0 döndürür | passed |
+| TodoBoard.stats > stats pending tamamlanmamış görev sayısını döndürür | passed |
+| TodoBoard.stats > stats silinen görevleri total ve pending hesabına katmaz | passed |
 | TodoBoard.stats > stats toplam eklenen görev sayısını ve tamamlananları döndürür | passed |
+| TodoBoard.stats > stats total, done ve pending alanlarını içeren bir nesne döndürür | passed |
