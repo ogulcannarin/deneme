@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// ErrSeminarRule is returned when an enrollment or drop breaks a business rule.
+// ErrSeminarRule is returned when an enrollment, drop or transfer breaks a business rule.
 var ErrSeminarRule = errors.New("seminar rule violated")
 
 const maxSeminarsPerStudent = 3
@@ -107,6 +107,51 @@ func (s *SeminarService) Drop(code, student string) error {
 		remaining = append(remaining, x)
 	}
 	return s.Repo.SetStudents(code, remaining)
+}
+
+// Transfer moves a student from one seminar to another. It either succeeds
+// completely or leaves both seminars unchanged.
+func (s *SeminarService) Transfer(student, from, to string) error {
+	if _, err := s.Repo.Get(from); err != nil {
+		return ErrSeminarNotFound
+	}
+	toSem, err := s.Repo.Get(to)
+	if err != nil {
+		return ErrSeminarNotFound
+	}
+	fromSts, err := s.Repo.Students(from)
+	if err != nil {
+		return ErrSeminarNotFound
+	}
+	toSts, err := s.Repo.Students(to)
+	if err != nil {
+		return ErrSeminarNotFound
+	}
+	if !hasStudent(fromSts, student) {
+		return ErrSeminarRule
+	}
+	if hasStudent(toSts, student) {
+		return ErrSeminarRule
+	}
+	if len(toSts) >= toSem.Seats {
+		return ErrSeminarRule
+	}
+	remaining := make([]string, 0, len(fromSts))
+	removed := false
+	for _, x := range fromSts {
+		if !removed && x == student {
+			removed = true
+			continue
+		}
+		remaining = append(remaining, x)
+	}
+	newTo := make([]string, 0, len(toSts)+1)
+	newTo = append(newTo, toSts...)
+	newTo = append(newTo, student)
+	if err := s.Repo.SetStudents(from, remaining); err != nil {
+		return err
+	}
+	return s.Repo.SetStudents(to, newTo)
 }
 
 // Schedule returns the sorted codes of seminars the student is enrolled in.

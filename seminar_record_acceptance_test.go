@@ -510,3 +510,176 @@ func TestSeminarService(t *testing.T) {
 		}
 	})
 }
+
+func sameList(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestSeminarTransfer(t *testing.T) {
+	t.Run("Transfer, öğrenciyi from seminerinden çıkarıp to seminerine ekler; her iki seminerin listesi buna göre değişir", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		openSem(t, svc, "FIZ101", 3)
+		_ = svc.Enroll("MAT101", "ali")
+		if err := svc.Transfer("ali", "MAT101", "FIZ101"); err != nil {
+			t.Fatalf("Transfer unexpected error: %v", err)
+		}
+		from, _ := r.Students("MAT101")
+		to, _ := r.Students("FIZ101")
+		if len(from) != 0 {
+			t.Errorf("from students = %v, want empty", from)
+		}
+		if !sameList(to, []string{"ali"}) {
+			t.Errorf("to students = %v, want [ali]", to)
+		}
+		sched := svc.Schedule("ali")
+		if !sameList(sched, []string{"FIZ101"}) {
+			t.Errorf("Schedule = %v, want [FIZ101]", sched)
+		}
+	})
+
+	t.Run("Transfer, from seminerinde kayıtlı olmayan öğrenci için ErrSeminarRule döndürür ve hiçbir kaydı değiştirmez", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		openSem(t, svc, "FIZ101", 3)
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarRule) {
+			t.Errorf("Transfer error = %v, want ErrSeminarRule", err)
+		}
+		to, _ := r.Students("FIZ101")
+		if len(to) != 0 {
+			t.Errorf("to students = %v, want empty", to)
+		}
+	})
+
+	t.Run("Transfer, from seminarı yoksa ErrSeminarNotFound döndürür", func(t *testing.T) {
+		svc, _ := newSvc()
+		openSem(t, svc, "FIZ101", 3)
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarNotFound) {
+			t.Errorf("Transfer error = %v, want ErrSeminarNotFound", err)
+		}
+	})
+
+	t.Run("Transfer, to seminarı yoksa ErrSeminarNotFound döndürür ve from kaydı değişmez", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		_ = svc.Enroll("MAT101", "ali")
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarNotFound) {
+			t.Errorf("Transfer error = %v, want ErrSeminarNotFound", err)
+		}
+		from, _ := r.Students("MAT101")
+		if !sameList(from, []string{"ali"}) {
+			t.Errorf("from students = %v, want [ali]", from)
+		}
+	})
+
+	t.Run("Transfer, öğrenci to seminerinde zaten kayıtlıysa ErrSeminarRule döndürür ve hiçbir kayıt değişmez", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		openSem(t, svc, "FIZ101", 3)
+		_ = svc.Enroll("MAT101", "ali")
+		_ = svc.Enroll("FIZ101", "ali")
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarRule) {
+			t.Errorf("Transfer error = %v, want ErrSeminarRule", err)
+		}
+		from, _ := r.Students("MAT101")
+		to, _ := r.Students("FIZ101")
+		if !sameList(from, []string{"ali"}) || !sameList(to, []string{"ali"}) {
+			t.Errorf("students changed: from %v, to %v", from, to)
+		}
+	})
+
+	t.Run("Transfer, to seminerinin koltukları doluysa ErrSeminarRule döndürür ve hiçbir kayıt değişmez", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		openSem(t, svc, "FIZ101", 1)
+		_ = svc.Enroll("MAT101", "ali")
+		_ = svc.Enroll("FIZ101", "veli")
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarRule) {
+			t.Errorf("Transfer error = %v, want ErrSeminarRule", err)
+		}
+		from, _ := r.Students("MAT101")
+		to, _ := r.Students("FIZ101")
+		if !sameList(from, []string{"ali"}) || !sameList(to, []string{"veli"}) {
+			t.Errorf("students changed: from %v, to %v", from, to)
+		}
+	})
+
+	t.Run("Transfer, to seminerinde tam bir boş koltuk varken taşımayı kabul eder", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		openSem(t, svc, "FIZ101", 2)
+		_ = svc.Enroll("MAT101", "ali")
+		_ = svc.Enroll("FIZ101", "veli")
+		if err := svc.Transfer("ali", "MAT101", "FIZ101"); err != nil {
+			t.Fatalf("Transfer unexpected error: %v", err)
+		}
+		to, _ := r.Students("FIZ101")
+		if !sameList(to, []string{"ali", "veli"}) {
+			t.Errorf("to students = %v, want [ali veli]", to)
+		}
+	})
+
+	t.Run("Transfer, from ve to aynı seminer olduğunda ErrSeminarRule döndürür ve kayıt değişmez", func(t *testing.T) {
+		svc, r := newSvc()
+		openSem(t, svc, "MAT101", 3)
+		_ = svc.Enroll("MAT101", "ali")
+		err := svc.Transfer("ali", "MAT101", "MAT101")
+		if !errors.Is(err, product.ErrSeminarRule) {
+			t.Errorf("Transfer error = %v, want ErrSeminarRule", err)
+		}
+		st, _ := r.Students("MAT101")
+		if !sameList(st, []string{"ali"}) {
+			t.Errorf("students = %v, want [ali]", st)
+		}
+	})
+
+	t.Run("Transfer, öğrenci üç seminere kayıtlıyken taşımayı kabul eder ve kayıt sayısı üç olarak kalır", func(t *testing.T) {
+		svc, _ := newSvc()
+		for _, c := range []string{"AAA101", "BBB101", "CCC101", "DDD101"} {
+			openSem(t, svc, c, 5)
+		}
+		for _, c := range []string{"AAA101", "BBB101", "CCC101"} {
+			if err := svc.Enroll(c, "ali"); err != nil {
+				t.Fatalf("Enroll(%q) unexpected error: %v", c, err)
+			}
+		}
+		if err := svc.Transfer("ali", "CCC101", "DDD101"); err != nil {
+			t.Fatalf("Transfer unexpected error: %v", err)
+		}
+		sched := svc.Schedule("ali")
+		if !sameList(sched, []string{"AAA101", "BBB101", "DDD101"}) {
+			t.Errorf("Schedule = %v, want [AAA101 BBB101 DDD101]", sched)
+		}
+	})
+
+	t.Run("Transfer, hiçbir seminer yoksa ve öğrenci hiçbir yerde kayıtlı değilse ErrSeminarNotFound döndürür", func(t *testing.T) {
+		svc, _ := newSvc()
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarNotFound) {
+			t.Errorf("Transfer error = %v, want ErrSeminarNotFound", err)
+		}
+	})
+
+	t.Run("Transfer, from yoksa öğrenci to seminerinde kayıtlı olsa bile ErrSeminarNotFound döndürür", func(t *testing.T) {
+		svc, _ := newSvc()
+		openSem(t, svc, "FIZ101", 3)
+		_ = svc.Enroll("FIZ101", "ali")
+		err := svc.Transfer("ali", "MAT101", "FIZ101")
+		if !errors.Is(err, product.ErrSeminarNotFound) {
+			t.Errorf("Transfer error = %v, want ErrSeminarNotFound", err)
+		}
+	})
+}
