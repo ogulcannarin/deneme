@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encode, decode } from './rle_codec';
+import { encode, decode, encodeCompact } from './rle_codec';
 
 describe('encode', () => {
   it('encode, "aaabcc" değerini "3a1b2c" yapar', () => {
@@ -35,6 +35,36 @@ describe('encode', () => {
   });
 });
 
+describe('encodeCompact', () => {
+  it('encodeCompact, "aaabcc" değerini "3ab2c" yapar', () => {
+    expect(encodeCompact('aaabcc')).toBe('3ab2c');
+  });
+
+  it('encodeCompact, tek karakterler için sayı yazmaz ("abc" -> "abc")', () => {
+    expect(encodeCompact('abc')).toBe('abc');
+  });
+
+  it('encodeCompact, 12 tekrarlı a karakterini "12a" yapar', () => {
+    expect(encodeCompact('aaaaaaaaaaaa')).toBe('12a');
+  });
+
+  it('encodeCompact, boş dizeyi boş dizeye çevirir', () => {
+    expect(encodeCompact('')).toBe('');
+  });
+
+  it('encodeCompact, girdide rakam varsa RangeError fırlatır ("a1")', () => {
+    expect(() => encodeCompact('a1')).toThrow(RangeError);
+  });
+
+  it('encodeCompact, girdide rakam varsa RangeError fırlatır ("0")', () => {
+    expect(() => encodeCompact('0')).toThrow(RangeError);
+  });
+
+  it('encodeCompact, ASCII olmayan ondalık rakam da RangeError fırlatır (Arapça ٣)', () => {
+    expect(() => encodeCompact('\u0663')).toThrow(RangeError);
+  });
+});
+
 describe('decode', () => {
   it('decode, "3a1b2c" değerini "aaabcc" yapar', () => {
     expect(decode('3a1b2c')).toBe('aaabcc');
@@ -56,12 +86,20 @@ describe('decode', () => {
     expect(decode('')).toBe('');
   });
 
-  it('decode, sayısız karakter olduğunda RangeError fırlatır ("a")', () => {
-    expect(() => decode('a')).toThrow(RangeError);
+  it('decode, sayısız karakteri 1 kez sayar ("a" -> "a")', () => {
+    expect(decode('a')).toBe('a');
   });
 
-  it('decode, karakterden önce sayısı olmayan bir karakter bulunduğunda RangeError fırlatır ("3ab")', () => {
-    expect(() => decode('3ab')).toThrow(RangeError);
+  it('decode, sayısız karakteri 1 kez sayar ("3ab" -> "aaab")', () => {
+    expect(decode('3ab')).toBe('aaab');
+  });
+
+  it('decode, sayılı ve sayısız karakterleri karışık çözer ("3ab2c" -> "aaabcc")', () => {
+    expect(decode('3ab2c')).toBe('aaabcc');
+  });
+
+  it('decode, ASCII olmayan rakam sayı değildir ("\u0663a" -> "\u0663a")', () => {
+    expect(decode('\u0663a')).toBe('\u0663a');
   });
 
   it('decode, sonda karakteri olmayan bir sayı varsa RangeError fırlatır ("3a2")', () => {
@@ -98,5 +136,17 @@ describe('round trip', () => {
   it('decode(encode(s)) her geçerli girdi için s\'ye eşittir (karışık metin)', () => {
     const s = 'xx  yyy z';
     expect(decode(encode(s))).toBe(s);
+  });
+
+  it('decode(encode(s)) "abc" için de s\'ye eşittir', () => {
+    expect(decode(encode('abc'))).toBe('abc');
+  });
+
+  it('decode(encodeCompact(s)) her geçerli girdi için s\'ye eşittir ("aaabcc")', () => {
+    expect(decode(encodeCompact('aaabcc'))).toBe('aaabcc');
+  });
+
+  it('decode(encodeCompact(s)) her geçerli girdi için s\'ye eşittir ("abc")', () => {
+    expect(decode(encodeCompact('abc'))).toBe('abc');
   });
 });
