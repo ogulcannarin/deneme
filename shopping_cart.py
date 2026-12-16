@@ -3,7 +3,8 @@
 Design decisions:
 - One line per normalized product name; repeated adds sum the quantity.
 - A repeated name with a different unit price is rejected with ValueError.
-- The percentage discount applies to the whole cart subtotal and replaces any previous discount.
+- Percentage discounts are stored in order and compound: each new discount applies
+  to the amount left after the previous ones.
 - All money values are Decimal. Floats are converted through str() to avoid binary artifacts.
 - The final total is quantized to 0.01 with ROUND_HALF_UP, and only once, at the end.
 '''
@@ -11,11 +12,12 @@ Design decisions:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Optional, Union
 
 CENT: Decimal = Decimal('0.01')
 HUNDRED: Decimal = Decimal('100')
+ONE: Decimal = Decimal('1')
 ZERO: Decimal = Decimal('0')
 
 MoneyInput = Union[Decimal, int, float, str]
@@ -82,13 +84,21 @@ def _validate_unit_price(unit_price: object) -> Decimal:
     return price
 
 
+def _validate_percent(percent: object) -> Decimal:
+    '''Validate a discount percentage: a finite Decimal in the range [0, 100].'''
+    value = _to_decimal(percent, 'percent')
+    if value < ZERO or value > HUNDRED:
+        raise ValueError('discount percent must be between 0 and 100')
+    return value
+
+
 class Cart:
-    '''Shopping cart holding one line per product name and an optional percentage discount.'''
+    '''Shopping cart holding one line per product name and compounding percentage discounts.'''
 
     def __init__(self) -> None:
         '''Create an empty cart with no discount.'''
         self._lines: dict[str, CartLine] = {}
-        self._discount_percent: Optional[Decimal] = None
+        self._discounts: list[Decimal] = []
 
     def add_item(self, name: str, quantity: int, unit_price: MoneyInput) -> None:
         '''Add a product to the cart.
@@ -125,24 +135,40 @@ class Cart:
         del self._lines[key]
 
     def apply_discount(self, percent: MoneyInput) -> None:
-        '''Set the percentage discount for the whole cart, replacing any previous one.
+        '''Add a percentage discount that compounds with the discounts already applied.
+
+        The value is validated before any state changes, so an invalid value leaves
+        the existing discounts unchanged.
 
         Raises:
             ValueError: if percent is not a number in the range [0, 100].
         '''
-        value = _to_decimal(percent, 'percent')
-        if value < ZERO or value > HUNDRED:
-            raise ValueError('discount percent must be between 0 and 100')
-        self._discount_percent = value
+        value = _validate_percent(percent)
+        self._discounts.append(value)
 
     def clear_discount(self) -> None:
-        '''Remove the current discount, if any.'''
-        self._discount_percent = None
+        '''Remove all applied discounts.'''
+        self._discounts = []
+
+    def _remaining_factor(self) -> Decimal:
+        '''Return the product of (100 - p) / 100 over all stored discounts.'''
+        factor = ONE
+        with localcontext() as ctx:
+            ctx.prec = 200
+            for percent in self._discounts:
+                factor = factor * (HUNDRED - percent) / HUNDRED
+        return factor
 
     @property
     def discount_percent(self) -> Optional[Decimal]:
-        '''Return the current discount percentage, or None if no discount is set.'''
-        return self._discount_percent
+        '''Return the effective total discount as a percentage, or None if no discount is set.'''
+        if not self._discounts:
+            return None
+        factor = self._remaining_factor()
+        with localcontext() as ctx:
+            ctx.prec = 200
+            effective = HUNDRED * (ONE - factor)
+        return effective
 
     @property
     def line_count(self) -> int:
@@ -161,13 +187,14 @@ class Cart:
         return result
 
     def total(self) -> Decimal:
-        '''Return the cart total after discount, rounded to 2 places with ROUND_HALF_UP.
+        '''Return the cart total after all discounts, rounded to 2 places with ROUND_HALF_UP.
 
         An empty cart returns Decimal('0').
         '''
         if not self._lines:
             return Decimal('0')
-        amount = self.subtotal()
-        if self._discount_percent is not None:
-            amount = amount * (HUNDRED - self._discount_percent) / HUNDRED
+        subtotal = self.subtotal()
+        with localcontext() as ctx:
+            ctx.prec = 200
+            amount = subtotal * self._remaining_factor()
         return amount.quantize(CENT, rounding=ROUND_HALF_UP)
