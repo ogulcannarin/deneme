@@ -4,7 +4,8 @@ import { NotFoundError, SpendRepo } from './spend_repo';
 import { SpendService } from './spend_service';
 
 const NL = String.fromCharCode(10);
-const HDR = 'id,day,category,cents';
+const CR = String.fromCharCode(13);
+const HDR = 'id,day,category,cents,note';
 
 function lines(...rows: string[]): string {
   return rows.join(NL);
@@ -77,6 +78,31 @@ describe('Spend', () => {
     expect(new NotFoundError('x')).toBeInstanceOf(Error);
     expect(new NotFoundError('x')).toBeInstanceOf(NotFoundError);
   });
+
+  it('note verilmezse beşinci argüman varsayılan olarak boş metin olur', () => {
+    expect(new Spend(1, '2024-01-01', 'food', 1).note).toBe('');
+  });
+
+  it('kurucu note argümanını salt okunur note alanında aynen saklar', () => {
+    expect(new Spend(1, '2024-01-01', 'food', 1, 'öğle yemeği').note).toBe('öğle yemeği');
+  });
+
+  it('note virgül içerirse RangeError fırlatır', () => {
+    expect(() => new Spend(1, '2024-01-01', 'food', 1, 'a,b')).toThrow(RangeError);
+  });
+
+  it('note satır sonu LF içerirse RangeError fırlatır', () => {
+    expect(() => new Spend(1, '2024-01-01', 'food', 1, 'a' + NL + 'b')).toThrow(RangeError);
+  });
+
+  it('note satır sonu CR içerirse RangeError fırlatır', () => {
+    expect(() => new Spend(1, '2024-01-01', 'food', 1, 'a' + CR + 'b')).toThrow(RangeError);
+  });
+
+  it('note virgül ve satır sonu içermeyen metinleri, boş metin dahil, kabul eder', () => {
+    expect(() => new Spend(1, '2024-01-01', 'food', 1, '')).not.toThrow();
+    expect(() => new Spend(1, '2024-01-01', 'food', 1, 'bir not')).not.toThrow();
+  });
 });
 
 describe('SpendRepo', () => {
@@ -114,15 +140,27 @@ describe('SpendRepo', () => {
     expect(repo.all().map((s) => s.id)).toEqual([3, 1, 2]);
   });
 
-  it('toCsv ilk satırı tam olarak id,day,category,cents yapar, kayıtları id sırasıyla NL ile birleştirir ve sonda satır sonu koymaz', () => {
+  it('toCsv ilk satırı tam olarak id,day,category,cents,note yapar, kayıtları id sırasıyla NL ile birleştirir ve sonda satır sonu koymaz', () => {
     const repo = new SpendRepo();
     repo.add(new Spend(2, '2024-01-02', 'food', 500));
     repo.add(new Spend(1, '2024-05-01', 'rent', 90000));
-    expect(repo.toCsv()).toBe(lines(HDR, '1,2024-05-01,rent,90000', '2,2024-01-02,food,500'));
+    expect(repo.toCsv()).toBe(lines(HDR, '1,2024-05-01,rent,90000,', '2,2024-01-02,food,500,'));
   });
 
   it('boş depo için toCsv yalnızca başlık satırını döndürür', () => {
     expect(new SpendRepo().toCsv()).toBe(HDR);
+  });
+
+  it('toCsv her veri satırını id,day,category,cents,note biçiminde yazar ve boş notun son alanı boş kalır', () => {
+    const repo = new SpendRepo();
+    repo.add(new Spend(4, '2024-02-10', 'fun', 700));
+    expect(repo.toCsv()).toBe(lines(HDR, '4,2024-02-10,fun,700,'));
+  });
+
+  it('toCsv dolu notu satırın beşinci ve son alanı olarak yazar', () => {
+    const repo = new SpendRepo();
+    repo.add(new Spend(1, '2024-05-01', 'rent', 90000, 'kira'));
+    expect(repo.toCsv()).toBe(lines(HDR, '1,2024-05-01,rent,90000,kira'));
   });
 
   it('fromCsv toCsv çıktısını aynı kayıtlara geri okur', () => {
@@ -135,34 +173,64 @@ describe('SpendRepo', () => {
     expect(back.toCsv()).toBe(csv);
   });
 
+  it('toCsv sonra fromCsv, notlarıyla birlikte aynı kayıtları geri okur', () => {
+    const repo = new SpendRepo();
+    repo.add(new Spend(2, '2024-01-02', 'food', 500, 'öğle yemeği'));
+    repo.add(new Spend(1, '2024-05-01', 'rent', 90000, ''));
+    const csv = repo.toCsv();
+    const back = SpendRepo.fromCsv(csv);
+    expect(back.toCsv()).toBe(csv);
+    expect(back.all().find((s) => s.id === 2)?.note).toBe('öğle yemeği');
+    expect(back.all().find((s) => s.id === 1)?.note).toBe('');
+  });
+
+  it('fromCsv beşinci alanı note olarak okur', () => {
+    const repo = SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500,kahve'));
+    expect(repo.all()[0].note).toBe('kahve');
+  });
+
+  it('fromCsv boş not alanını note için boş metin yapar', () => {
+    const repo = SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500,'));
+    expect(repo.all()[0].note).toBe('');
+  });
+
+  it('fromCsv eski 4 sütunlu başlığı id,day,category,cents RangeError ile reddeder', () => {
+    expect(() => SpendRepo.fromCsv(lines('id,day,category,cents', '1,2024-01-01,food,500'))).toThrow(RangeError);
+  });
+
   it('fromCsv başlık tam olarak id,day,category,cents değilse RangeError fırlatır', () => {
     expect(() => SpendRepo.fromCsv('')).toThrow(RangeError);
     expect(() => SpendRepo.fromCsv(lines('ID,day,category,cents'))).toThrow(RangeError);
     expect(() => SpendRepo.fromCsv(lines('id,day,category'))).toThrow(RangeError);
   });
 
-  it('fromCsv veri satırında tam 4 alan yoksa RangeError fırlatır', () => {
+  it('fromCsv tam olarak id,day,category,cents,note başlığını kabul eder ve yalnız başlık içeren metinden boş depo döndürür', () => {
+    expect(SpendRepo.fromCsv(HDR).all().length).toBe(0);
+  });
+
+  it('fromCsv veri satırında tam 5 alan yoksa RangeError fırlatır', () => {
     expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500,extra'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500,a,b'))).toThrow(RangeError);
   });
 
   it('fromCsv id veya cents tam sayı değilse RangeError fırlatır', () => {
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1.5,2024-01-01,food,500'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, 'abc,2024-01-01,food,500'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,2.5'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,x'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1.5,2024-01-01,food,500,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, 'abc,2024-01-01,food,500,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,2.5,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,x,'))).toThrow(RangeError);
   });
 
   it('fromCsv geçersiz bir kaydı (kötü gün, kötü kategori, id 0, cents 0) RangeError ile reddeder', () => {
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-13-01,food,500'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,Food,500'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '0,2024-01-01,food,500'))).toThrow(RangeError);
-    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,0'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-13-01,food,500,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,Food,500,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '0,2024-01-01,food,500,'))).toThrow(RangeError);
+    expect(() => SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,0,'))).toThrow(RangeError);
   });
 
   it('fromCsv aynı id iki kez geçerse RangeError fırlatır', () => {
     expect(() =>
-      SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500', '1,2024-01-02,rent,700')),
+      SpendRepo.fromCsv(lines(HDR, '1,2024-01-01,food,500,', '1,2024-01-02,rent,700,')),
     ).toThrow(RangeError);
   });
 });
@@ -190,6 +258,24 @@ describe('SpendService', () => {
     const svc = new SpendService(repo);
     expect(svc.record('2024-05-01', 'food', 100).id).toBe(6);
     expect(svc.record('2024-05-02', 'food', 100).id).toBe(7);
+  });
+
+  it('record note verilmezse not alanını boş metin yapar', () => {
+    const svc = new SpendService(new SpendRepo());
+    expect(svc.record('2024-05-01', 'food', 100).note).toBe('');
+  });
+
+  it('record dördüncü argüman note yu yeni kayda geçirir ve depoya o notla ekler', () => {
+    const svc = new SpendService(new SpendRepo());
+    const s = svc.record('2024-05-01', 'food', 100, 'kahve');
+    expect(s.note).toBe('kahve');
+    expect(svc.repo.all()[0].note).toBe('kahve');
+  });
+
+  it('record virgül içeren note için RangeError fırlatır ve depoya kayıt eklemez', () => {
+    const svc = new SpendService(new SpendRepo());
+    expect(() => svc.record('2024-05-01', 'food', 100, 'a,b')).toThrow(RangeError);
+    expect(svc.repo.all().length).toBe(0);
   });
 
   it('monthTotal ay içindeki kayıtların cents toplamını, ay boşsa 0 döndürür', () => {
