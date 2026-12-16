@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `seminar_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts301052eb9e09).
+- Tests: `seminar_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts52d61c48be07).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 39 passed, 0 failed.
+- Result: 50 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -48,3 +48,14 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestSeminarService > Open geçersiz alanlarda ErrBadSeminar döndürür ve hiçbir şey eklemez | passed |
 | TestSeminarService > Schedule, hiçbir seminer olmayan öğrenci için boş liste döndürür | passed |
 | TestSeminarService > Schedule, öğrencinin seminer kodlarını sıralı döndürür | passed |
+| TestSeminarTransfer > Transfer, from seminarı yoksa ErrSeminarNotFound döndürür | passed |
+| TestSeminarTransfer > Transfer, from seminerinde kayıtlı olmayan öğrenci için ErrSeminarRule döndürür ve hiçbir kaydı de | passed |
+| TestSeminarTransfer > Transfer, from ve to aynı seminer olduğunda ErrSeminarRule döndürür ve kayıt değişmez | passed |
+| TestSeminarTransfer > Transfer, from yoksa öğrenci to seminerinde kayıtlı olsa bile ErrSeminarNotFound döndürür | passed |
+| TestSeminarTransfer > Transfer, hiçbir seminer yoksa ve öğrenci hiçbir yerde kayıtlı değilse ErrSeminarNotFound döndürür | passed |
+| TestSeminarTransfer > Transfer, to seminarı yoksa ErrSeminarNotFound döndürür ve from kaydı değişmez | passed |
+| TestSeminarTransfer > Transfer, to seminerinde tam bir boş koltuk varken taşımayı kabul eder | passed |
+| TestSeminarTransfer > Transfer, to seminerinin koltukları doluysa ErrSeminarRule döndürür ve hiçbir kayıt değişmez | passed |
+| TestSeminarTransfer > Transfer, öğrenci to seminerinde zaten kayıtlıysa ErrSeminarRule döndürür ve hiçbir kayıt değişmez | passed |
+| TestSeminarTransfer > Transfer, öğrenci üç seminere kayıtlıyken taşımayı kabul eder ve kayıt sayısı üç olarak kalır | passed |
+| TestSeminarTransfer > Transfer, öğrenciyi from seminerinden çıkarıp to seminerine ekler; her iki seminerin listesi buna  | passed |
