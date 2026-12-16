@@ -30,6 +30,12 @@ func HandleTour(s *TourService, method, path string, body map[string]string) (in
 			return errBody(404, "not found")
 		}
 		return getTourAPI(s, id)
+	case method == "PATCH" && len(parts) == 2 && parts[0] == "tours":
+		id, ok := parseTourID(parts[1])
+		if !ok {
+			return errBody(404, "not found")
+		}
+		return renameTourAPI(s, id, body["name"])
 	}
 	return errBody(404, "not found")
 }
@@ -98,7 +104,27 @@ func getTourAPI(s *TourService, id int) (int, map[string]any) {
 	if err != nil {
 		return tourErrStatus(err)
 	}
-	return 200, map[string]any{
+	return 200, tourInfoBody(info)
+}
+
+// renameTourAPI handles PATCH /tours/<id>. A missing tour is 404 (checked first),
+// an invalid or missing name is 400, success returns the same body as GET.
+func renameTourAPI(s *TourService, id int, name string) (int, map[string]any) {
+	if err := s.Rename(id, name); err != nil {
+		if errors.Is(err, ErrTourNotFound) {
+			return errBody(404, err.Error())
+		}
+		return errBody(400, err.Error())
+	}
+	info, err := s.Info(id)
+	if err != nil {
+		return tourErrStatus(err)
+	}
+	return 200, tourInfoBody(info)
+}
+
+func tourInfoBody(info TourInfo) map[string]any {
+	return map[string]any{
 		"name":      info.Name,
 		"capacity":  info.Capacity,
 		"remaining": info.Remaining,
