@@ -41,6 +41,10 @@ class PollService:
         self._next_id += 1
         return poll_id
 
+    def has_voted(self, poll_id: int, voter: str) -> bool:
+        poll = self._get(poll_id)
+        return voter in poll.votes
+
     def vote(self, poll_id: int, voter: str, option: str) -> None:
         poll = self._get(poll_id)
         if not isinstance(voter, str) or voter == '':
@@ -49,8 +53,6 @@ class PollService:
             raise ValueError('option is not part of this poll')
         if poll.closed:
             raise ValueError('poll is closed')
-        if voter in poll.votes:
-            raise ValueError('voter has already voted in this poll')
         poll.votes[voter] = option
 
     def close(self, poll_id: int) -> None:
