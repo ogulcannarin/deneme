@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `playlist_ops_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts75c5c8e58e91).
+- Tests: `playlist_ops_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (tsa6d7d8bae4c0).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 29 passed, 0 failed.
+- Result: 38 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -13,6 +13,14 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestPlaylist > Add aynı başlıklı ama farklı sanatçılı şarkıya izin verir | passed |
 | TestPlaylist > Add listeye şarkıyı sona ekler | passed |
 | TestPlaylist > Add yinelenen şarkı hatasında liste değişmez | passed |
+| TestPlaylist > Insert aynı başlık ve sanatçılı şarkıda ErrDuplicateSong döndürür ve liste değişmez | passed |
+| TestPlaylist > Insert aynı başlıklı ama farklı sanatçılı şarkıyı kabul eder | passed |
+| TestPlaylist > Insert boş listede i=0 ile şarkıyı ekler | passed |
+| TestPlaylist > Insert i listedeki uzunluğa eşitken şarkıyı sona ekler | passed |
+| TestPlaylist > Insert i=0 şarkıyı listenin başına koyar ve diğerlerini kaydırır | passed |
+| TestPlaylist > Insert negatif i için ErrBadIndex döndürür ve liste değişmez | passed |
+| TestPlaylist > Insert ortadaki i konumuna şarkıyı koyar ve sonrakileri kaydırır | passed |
+| TestPlaylist > Insert uzunluktan bir fazla i için ErrBadIndex döndürür ve liste değişmez | passed |
 | TestPlaylist > Move boş listede ErrBadIndex döndürür | passed |
 | TestPlaylist > Move from ve to geçersizken ErrBadIndex döndürür ve liste değişmez | passed |
 | TestPlaylist > Move son konuma geçerli sınır değeri olarak kabul edilir | passed |
@@ -21,6 +29,7 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestPlaylist > Move yalnızca to geçersizken ErrBadIndex döndürür ve liste değişmez | passed |
 | TestPlaylist > Move şarkıyı from konumundan to konumuna taşır | passed |
 | TestPlaylist > NewPlaylist boş liste döndürür | passed |
+| TestPlaylist > Remove aynı başlıklı tüm şarkıları çıkarır ve kalanların sırasını korur | passed |
 | TestPlaylist > Remove başlığa sahip ilk şarkıyı çıkarır | passed |
 | TestPlaylist > Remove hata durumunda listeyi değiştirmez | passed |
 | TestPlaylist > Remove olmayan başlıkta ErrSongNotFound döndürür | passed |
