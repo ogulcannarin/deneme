@@ -26,9 +26,6 @@ func TestShift(t *testing.T) {
 	t.Run("Shift buyuk ve kucuk harf durumunu korur: AbZz k=1 icin BcAa", func(t *testing.T) {
 		expect(t, "Shift(AbZz,1)", product.Shift("AbZz", 1), "BcAa")
 	})
-	t.Run("Shift rakam bosluk ve noktalama karakterlerini degistirmez", func(t *testing.T) {
-		expect(t, "Shift(1 2, !?,5)", product.Shift("1 2, !?", 5), "1 2, !?")
-	})
 	t.Run("Shift Ingilizce olmayan harfleri degistirmez: cgs o icin ayni metin", func(t *testing.T) {
 		expect(t, "Shift(çğş ö,1)", product.Shift("çğş ö", 1), "çğş ö")
 	})
@@ -71,9 +68,6 @@ func TestUnshift(t *testing.T) {
 	t.Run("Unshift buyuk ve kucuk harf durumunu korur: BcAa k=1 icin AbZz", func(t *testing.T) {
 		expect(t, "Unshift(BcAa,1)", product.Unshift("BcAa", 1), "AbZz")
 	})
-	t.Run("Unshift rakam bosluk ve noktalama karakterlerini degistirmez", func(t *testing.T) {
-		expect(t, "Unshift(1 2, !?,5)", product.Unshift("1 2, !?", 5), "1 2, !?")
-	})
 	t.Run("Unshift Ingilizce olmayan harfleri degistirmez", func(t *testing.T) {
 		expect(t, "Unshift(çğş ö,1)", product.Unshift("çğş ö", 1), "çğş ö")
 	})
@@ -111,6 +105,85 @@ func TestShiftUnshiftRoundTrip(t *testing.T) {
 				if got := product.Unshift(enc, k); got != text {
 					t.Errorf("Unshift(Shift(%q,%d),%d) = %q, want %q", text, k, k, got, text)
 				}
+			}
+		}
+	})
+}
+
+func TestShiftDigits(t *testing.T) {
+	t.Run("Shift a9 k=2 icin c1 verir: rakamlar 0-9 arasinda dongusel kayar", func(t *testing.T) {
+		expect(t, `Shift(a9,2)`, product.Shift(`a9`, 2), `c1`)
+	})
+	t.Run("Shift 0 k=-1 icin 9 verir: negatif k rakamlari dongusel geri kaydirir", func(t *testing.T) {
+		expect(t, `Shift(0,-1)`, product.Shift(`0`, -1), `9`)
+	})
+	t.Run("Shift 9 k=1 icin 0 verir: 9 dan sonra rakam 0 a sarar", func(t *testing.T) {
+		expect(t, `Shift(9,1)`, product.Shift(`9`, 1), `0`)
+	})
+	t.Run("Shift k=10 rakamlari degistirmez: 0123456789 metni k=10 ve k=-10 icin ayni kalir", func(t *testing.T) {
+		expect(t, `Shift(0123456789,10)`, product.Shift(`0123456789`, 10), `0123456789`)
+		expect(t, `Shift(0123456789,-10)`, product.Shift(`0123456789`, -10), `0123456789`)
+	})
+	t.Run("Shift k=11 rakamlari 1 kaydirir: 0123456789 icin 1234567890", func(t *testing.T) {
+		expect(t, `Shift(0123456789,11)`, product.Shift(`0123456789`, 11), `1234567890`)
+	})
+	t.Run("Shift k=-11 rakamlari 9 kaydirir: 0 icin 9", func(t *testing.T) {
+		expect(t, `Shift(0,-11)`, product.Shift(`0`, -11), `9`)
+	})
+	t.Run("Shift 0123456789 k=3 icin 3456789012 verir", func(t *testing.T) {
+		expect(t, `Shift(0123456789,3)`, product.Shift(`0123456789`, 3), `3456789012`)
+	})
+	t.Run("Shift rakam ve harfleri birlikte kaydirir, bosluk ve noktalama degismez: a9 ! Z0 k=1 icin b0 ! A1", func(t *testing.T) {
+		expect(t, `Shift(a9 ! Z0,1)`, product.Shift(`a9 ! Z0`, 1), `b0 ! A1`)
+	})
+	t.Run("Shift k=26 harfleri degistirmez ama rakamlari 6 kaydirir: a9 icin a5", func(t *testing.T) {
+		expect(t, `Shift(a9,26)`, product.Shift(`a9`, 26), `a5`)
+	})
+	t.Run("Shift bosluk ve noktalama karakterlerini degistirir ama rakamlari kaydirir: 1 2, !? k=5 icin 6 7, !?", func(t *testing.T) {
+		expect(t, `Shift(1 2, !?,5)`, product.Shift(`1 2, !?`, 5), `6 7, !?`)
+	})
+	t.Run("Shift Ingilizce olmayan harfleri degistirmez: cgs o icin ayni metin ve rakam kayar: é1 k=1 icin é2", func(t *testing.T) {
+		expect(t, `Shift(é1,1)`, product.Shift(`é1`, 1), `é2`)
+	})
+}
+
+func TestUnshiftDigits(t *testing.T) {
+	t.Run("Unshift c1 k=2 icin a9 verir", func(t *testing.T) {
+		expect(t, `Unshift(c1,2)`, product.Unshift(`c1`, 2), `a9`)
+	})
+	t.Run("Unshift 0 k=1 icin 9 verir", func(t *testing.T) {
+		expect(t, `Unshift(0,1)`, product.Unshift(`0`, 1), `9`)
+	})
+	t.Run("Unshift 0123456789 k=-11 icin 1234567890 verir", func(t *testing.T) {
+		expect(t, `Unshift(0123456789,-11)`, product.Unshift(`0123456789`, -11), `1234567890`)
+	})
+	t.Run("Unshift 3456789012 k=3 icin 0123456789 verir", func(t *testing.T) {
+		expect(t, `Unshift(3456789012,3)`, product.Unshift(`3456789012`, 3), `0123456789`)
+	})
+	t.Run("Unshift k=10 rakamlari degistirmez: 0123456789 metni icin ayni kalir", func(t *testing.T) {
+		expect(t, `Unshift(0123456789,10)`, product.Unshift(`0123456789`, 10), `0123456789`)
+	})
+	t.Run("Unshift bosluk ve noktalama karakterlerini degistirir ama rakamlari geri kaydirir: 6 7, !? k=5 icin 1 2, !?", func(t *testing.T) {
+		expect(t, `Unshift(6 7, !?,5)`, product.Unshift(`6 7, !?`, 5), `1 2, !?`)
+	})
+}
+
+func TestShiftUnshiftDigitsRoundTrip(t *testing.T) {
+	t.Run("Unshift Shift sonucunu rakamlar icin de her k ve metin icin orijinal metne geri dondurur", func(t *testing.T) {
+		expect(t, `Shift(a9,2)`, product.Shift(`a9`, 2), `c1`)
+		texts := []string{`0123456789`, `a9Z0 !`, `çé7`}
+		for k := -30; k <= 30; k++ {
+			for _, text := range texts {
+				enc := product.Shift(text, k)
+				if got := product.Unshift(enc, k); got != text {
+					t.Errorf("Unshift(Shift(%q,%d),%d) = %q, want %q", text, k, k, got, text)
+				}
+			}
+		}
+		for _, text := range texts {
+			enc := product.Shift(text, 97)
+			if got := product.Unshift(enc, 97); got != text {
+				t.Errorf("Unshift(Shift(%q,97),97) = %q, want %q", text, got, text)
 			}
 		}
 	})
