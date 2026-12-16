@@ -30,18 +30,46 @@ func (p *Playlist) Add(s Song) error {
 	return nil
 }
 
-// Remove deletes the first song with the given title.
-func (p *Playlist) Remove(title string) error {
-	for i, e := range p.songs {
-		if e.Title == title {
-			out := make([]Song, 0, len(p.songs)-1)
-			out = append(out, p.songs[:i]...)
-			out = append(out, p.songs[i+1:]...)
-			p.songs = out
-			return nil
+// Insert places a song at index i (0-based, 0..len). An index equal to the
+// length appends. If the index is out of range, ErrBadIndex is returned. If a
+// song with the same title and artist already exists, ErrDuplicateSong is
+// returned. In both error cases the list is left unchanged.
+func (p *Playlist) Insert(i int, s Song) error {
+	n := len(p.songs)
+	if i < 0 || i > n {
+		return ErrBadIndex
+	}
+	for _, e := range p.songs {
+		if e.Title == s.Title && e.Artist == s.Artist {
+			return ErrDuplicateSong
 		}
 	}
-	return ErrSongNotFound
+	out := make([]Song, 0, n+1)
+	out = append(out, p.songs[:i]...)
+	out = append(out, s)
+	out = append(out, p.songs[i:]...)
+	p.songs = out
+	return nil
+}
+
+// Remove deletes every song with the given title, keeping the order of the
+// remaining songs. If no song has that title, ErrSongNotFound is returned and
+// the list is left unchanged.
+func (p *Playlist) Remove(title string) error {
+	out := make([]Song, 0, len(p.songs))
+	found := false
+	for _, e := range p.songs {
+		if e.Title == title {
+			found = true
+			continue
+		}
+		out = append(out, e)
+	}
+	if !found {
+		return ErrSongNotFound
+	}
+	p.songs = out
+	return nil
 }
 
 // Move takes the song at index from and places it at index to (0-based).
