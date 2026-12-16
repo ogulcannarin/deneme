@@ -276,3 +276,111 @@ describe('LessonService', () => {
     expect(() => service.freeSeats('AAA100')).toThrow(NotFoundError);
   });
 });
+
+describe('LessonService transfer', () => {
+  function setup(): LessonService {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.openLesson('AAA101', 'B', 3);
+    return service;
+  }
+
+  it('transfer öğrenciyi fromCode dersinden çıkarıp toCode dersine ekler', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    service.transfer('ali', 'AAA100', 'AAA101');
+    expect(service.repo.students('AAA100')).toEqual([]);
+    expect(service.repo.students('AAA101')).toEqual(['ali']);
+  });
+  it('transfer başarılı olduğunda hiçbir değer döndürmez', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    const result = service.transfer('ali', 'AAA100', 'AAA101');
+    expect(result).toBeUndefined();
+  });
+  it('transfer yalnızca adı verilen öğrenciyi taşır, diğer öğrenciler fromCode dersinde kalır', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA100', 'veli');
+    service.transfer('ali', 'AAA100', 'AAA101');
+    expect(service.repo.students('AAA100')).toEqual(['veli']);
+    expect(service.repo.students('AAA101')).toEqual(['ali']);
+  });
+  it('fromCode dersi yoksa transfer NotFoundError fırlatır', () => {
+    const service = setup();
+    expect(() => service.transfer('ali', 'AAA999', 'AAA101')).toThrow(NotFoundError);
+  });
+  it('toCode dersi yoksa transfer NotFoundError fırlatır ve öğrenci fromCode dersinde kalır', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    expect(() => service.transfer('ali', 'AAA100', 'AAA999')).toThrow(NotFoundError);
+    expect(service.repo.students('AAA100')).toEqual(['ali']);
+  });
+  it('öğrenci fromCode dersine kayıtlı değilse transfer RangeError fırlatır', () => {
+    const service = setup();
+    service.enroll('AAA101', 'veli');
+    expect(() => service.transfer('ali', 'AAA100', 'AAA101')).toThrow(RangeError);
+    expect(service.repo.students('AAA101')).toEqual(['veli']);
+  });
+  it('öğrenci zaten toCode dersine kayıtlıysa transfer RangeError fırlatır', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA101', 'ali');
+    expect(() => service.transfer('ali', 'AAA100', 'AAA101')).toThrow(RangeError);
+    expect(service.repo.students('AAA100')).toEqual(['ali']);
+    expect(service.repo.students('AAA101')).toEqual(['ali']);
+  });
+  it('fromCode ile toCode aynıyken öğrenci o derse kayıtlıysa transfer RangeError fırlatır', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    expect(() => service.transfer('ali', 'AAA100', 'AAA100')).toThrow(RangeError);
+    expect(service.repo.students('AAA100')).toEqual(['ali']);
+  });
+  it('toCode doluysa (kayıt sayısı koltuk sayısına eşit) transfer RangeError fırlatır', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.openLesson('AAA101', 'B', 1);
+    service.enroll('AAA101', 'veli');
+    service.enroll('AAA100', 'ali');
+    expect(() => service.transfer('ali', 'AAA100', 'AAA101')).toThrow(RangeError);
+    expect(service.repo.students('AAA100')).toEqual(['ali']);
+    expect(service.repo.students('AAA101')).toEqual(['veli']);
+  });
+  it('toCode da tek boş koltuk kaldığında transfer kabul edilir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.openLesson('AAA101', 'B', 2);
+    service.enroll('AAA101', 'veli');
+    service.enroll('AAA100', 'ali');
+    service.transfer('ali', 'AAA100', 'AAA101');
+    expect(service.repo.students('AAA101')).toEqual(['ali', 'veli']);
+    expect(service.repo.students('AAA100')).toEqual([]);
+  });
+  it('RangeError durumunda iki dersin kayıtları değişmez', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA101', 'ali');
+    service.enroll('AAA101', 'veli');
+    const before = service.repo.snapshot();
+    expect(() => service.transfer('ali', 'AAA100', 'AAA101')).toThrow(RangeError);
+    expect(service.repo.snapshot()).toBe(before);
+  });
+  it('NotFoundError durumunda iki dersin kayıtları değişmez', () => {
+    const service = setup();
+    service.enroll('AAA100', 'ali');
+    const before = service.repo.snapshot();
+    expect(() => service.transfer('ali', 'AAA100', 'AAA999')).toThrow(NotFoundError);
+    expect(service.repo.snapshot()).toBe(before);
+  });
+  it('üç ders sınırı transfері engellemez ve öğrencinin ders sayısı değişmez', () => {
+    const service = new LessonService(new LessonRepo());
+    for (const code of ['AAA100', 'AAA101', 'AAA102', 'AAA103']) {
+      service.openLesson(code, 'Ders', 3);
+    }
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA101', 'ali');
+    service.enroll('AAA102', 'ali');
+    service.transfer('ali', 'AAA100', 'AAA103');
+    expect(service.schedule('ali')).toEqual(['AAA101', 'AAA102', 'AAA103']);
+  });
+});

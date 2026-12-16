@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `lesson_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts333f6e1a8c16).
+- Tests: `lesson_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts0f7d7d099214).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 48 passed, 0 failed.
+- Result: 61 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -57,3 +57,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | LessonService > openLesson geçersiz kod için RangeError fırlatır | passed |
 | LessonService > schedule hiç dersi olmayan öğrenci için boş dizi döndürür | passed |
 | LessonService > schedule öğrencinin derslerini kodlarına göre sıralı döndürür | passed |
+| LessonService transfer > NotFoundError durumunda iki dersin kayıtları değişmez | passed |
+| LessonService transfer > RangeError durumunda iki dersin kayıtları değişmez | passed |
+| LessonService transfer > fromCode dersi yoksa transfer NotFoundError fırlatır | passed |
+| LessonService transfer > fromCode ile toCode aynıyken öğrenci o derse kayıtlıysa transfer RangeError fırlatır | passed |
+| LessonService transfer > toCode da tek boş koltuk kaldığında transfer kabul edilir | passed |
+| LessonService transfer > toCode dersi yoksa transfer NotFoundError fırlatır ve öğrenci fromCode dersinde kalır | passed |
+| LessonService transfer > toCode doluysa (kayıt sayısı koltuk sayısına eşit) transfer RangeError fırlatır | passed |
+| LessonService transfer > transfer başarılı olduğunda hiçbir değer döndürmez | passed |
+| LessonService transfer > transfer yalnızca adı verilen öğrenciyi taşır, diğer öğrenciler fromCode dersinde kalır | passed |
+| LessonService transfer > transfer öğrenciyi fromCode dersinden çıkarıp toCode dersine ekler | passed |
+| LessonService transfer > öğrenci fromCode dersine kayıtlı değilse transfer RangeError fırlatır | passed |
+| LessonService transfer > öğrenci zaten toCode dersine kayıtlıysa transfer RangeError fırlatır | passed |
+| LessonService transfer > üç ders sınırı transfері engellemez ve öğrencinin ders sayısı değişmez | passed |
