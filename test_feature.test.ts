@@ -75,7 +75,7 @@ describe('TodoBoard.complete', () => {
     board.add('Diğer', 'low');
     board.complete(item.id);
     expect(() => board.complete(item.id)).not.toThrow();
-    expect(board.stats()).toEqual({ total: 2, done: 1 });
+    expect(board.stats()).toEqual({ total: 2, done: 1, pending: 1 });
   });
 });
 
@@ -114,6 +114,65 @@ describe('TodoBoard.pending', () => {
   });
 });
 
+describe('TodoBoard.remove', () => {
+  it('remove verilen id\'li görevi panodan siler ve pending listesinde görünmez', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.remove(a.id);
+    expect(board.pending().map((t) => t.id)).not.toContain(a.id);
+  });
+
+  it('remove verilen id\'li görev silindiğinde diğer görevler panoda kalır', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    const b = board.add('b', 'high');
+    board.remove(a.id);
+    expect(board.pending().map((t) => t.id)).toEqual([b.id]);
+  });
+
+  it('remove panoda olmayan id için RangeError fırlatır', () => {
+    const board = new TodoBoard();
+    board.add('a', 'low');
+    expect(() => board.remove(99)).toThrow(RangeError);
+  });
+
+  it('remove boş panoda RangeError fırlatır', () => {
+    const board = new TodoBoard();
+    expect(() => board.remove(1)).toThrow(RangeError);
+  });
+
+  it('remove daha önce silinmiş bir id için RangeError fırlatır', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.add('b', 'low');
+    board.remove(a.id);
+    expect(() => board.remove(a.id)).toThrow(RangeError);
+  });
+
+  it('remove id 0 için RangeError fırlatır', () => {
+    const board = new TodoBoard();
+    board.add('a', 'low');
+    expect(() => board.remove(0)).toThrow(RangeError);
+  });
+
+  it('silinen bir görevin id değeri yeni eklenen görevlere verilmez', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.remove(a.id);
+    const b = board.add('b', 'low');
+    expect(b.id).not.toBe(a.id);
+  });
+
+  it('remove tamamlanmış bir görevi siler ve done sayısını azaltır', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.add('b', 'low');
+    board.complete(a.id);
+    board.remove(a.id);
+    expect(board.stats().done).toBe(0);
+  });
+});
+
 describe('TodoBoard.stats', () => {
   it('stats toplam eklenen görev sayısını ve tamamlananları döndürür', () => {
     const board = new TodoBoard();
@@ -121,11 +180,35 @@ describe('TodoBoard.stats', () => {
     board.add('b', 'medium');
     board.add('c', 'high');
     board.complete(a.id);
-    expect(board.stats()).toEqual({ total: 3, done: 1 });
+    expect(board.stats()).toEqual({ total: 3, done: 1, pending: 2 });
   });
 
   it('boş panoda stats total ve done değerlerini 0 döndürür', () => {
     const board = new TodoBoard();
-    expect(board.stats()).toEqual({ total: 0, done: 0 });
+    expect(board.stats()).toEqual({ total: 0, done: 0, pending: 0 });
+  });
+
+  it('stats total, done ve pending alanlarını içeren bir nesne döndürür', () => {
+    const board = new TodoBoard();
+    board.add('a', 'low');
+    const s = board.stats();
+    expect(Object.keys(s).sort()).toEqual(['done', 'pending', 'total']);
+  });
+
+  it('stats pending tamamlanmamış görev sayısını döndürür', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.add('b', 'low');
+    board.add('c', 'low');
+    board.complete(a.id);
+    expect(board.stats().pending).toBe(2);
+  });
+
+  it('stats silinen görevleri total ve pending hesabına katmaz', () => {
+    const board = new TodoBoard();
+    const a = board.add('a', 'low');
+    board.add('b', 'low');
+    board.remove(a.id);
+    expect(board.stats()).toEqual({ total: 1, done: 0, pending: 1 });
   });
 });

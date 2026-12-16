@@ -1,4 +1,11 @@
-import type { Priority, TodoItem } from './todo_item';
+type Priority = 'low' | 'medium' | 'high';
+
+interface TodoItem {
+  id: number;
+  title: string;
+  priority: Priority;
+  done: boolean;
+}
 
 const PRIORITY_ORDER: readonly Priority[] = ['high', 'medium', 'low'];
 
@@ -31,6 +38,14 @@ export class TodoBoard {
     item.done = true;
   }
 
+  remove(id: number): void {
+    const index = this.items.findIndex((candidate) => candidate.id === id);
+    if (index === -1) {
+      throw new RangeError(`no todo item with id ${id}`);
+    }
+    this.items.splice(index, 1);
+  }
+
   pending(): TodoItem[] {
     const result: TodoItem[] = [];
     for (const priority of PRIORITY_ORDER) {
@@ -43,13 +58,13 @@ export class TodoBoard {
     return result;
   }
 
-  stats(): { total: number; done: number } {
+  stats(): { total: number; done: number; pending: number } {
     let done = 0;
     for (const item of this.items) {
       if (item.done) {
         done += 1;
       }
     }
-    return { total: this.items.length, done };
+    return { total: this.items.length, done, pending: this.items.length - done };
   }
 }
