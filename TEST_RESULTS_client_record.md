@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `client_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts27bade5a7b98).
+- Tests: `client_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (tscfedd6d034a8).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 42 passed, 0 failed.
+- Result: 52 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -34,6 +34,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestClientRepo > Remove olmayan ID için ErrClientNotFound verir | passed |
 | TestClientRepo > Update olmayan ID için ErrClientNotFound verir ve depoya kayıt eklemez | passed |
 | TestClientRepo > Update var olan kaydı aynı ID ile yeni değerlerle değiştirir | passed |
+| TestClientSearchPhoneAndRemove > Remove aynı müşteriyi ikinci kez silmeye çalışınca ErrClientNotFound verir | passed |
+| TestClientSearchPhoneAndRemove > Remove ile silinen müşteri için Get ErrClientNotFound verir | passed |
+| TestClientSearchPhoneAndRemove > Remove olmayan ID için ErrClientNotFound verir ve depoyu değiştirmez | passed |
+| TestClientSearchPhoneAndRemove > Remove sonrası Search silinen müşteriyi döndürmez | passed |
+| TestClientSearchPhoneAndRemove > Remove verilen ID'li müşteriyi depodan siler ve nil hata döndürür | passed |
+| TestClientSearchPhoneAndRemove > Search '+' ile başlayan telefon önekini kayıtlı telefonun başıyla eşleştirir | passed |
+| TestClientSearchPhoneAndRemove > Search adı ve telefonu aynı önekle eşleşen müşteriyi yalnızca bir kez döndürür | passed |
+| TestClientSearchPhoneAndRemove > Search telefon önekinin başında olmayan eşleşmeyi saymaz | passed |
+| TestClientSearchPhoneAndRemove > Search telefon önekiyle eşleşen müşteriyi döndürür | passed |
+| TestClientSearchPhoneAndRemove > Search telefonla eşleşenleri de ada göre, eşitlikte ID'ye göre sıralar | passed |
 | TestClientService > Export deponun Dump çıktısını döndürür | passed |
 | TestClientService > Import geçersiz metinle ErrBadDump verir ve depo değişmez | passed |
 | TestClientService > Import metindeki kayıtlarla depoyu değiştirir; eski kayıtlar kalmaz | passed |

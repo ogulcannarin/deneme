@@ -446,3 +446,109 @@ func TestClientService(t *testing.T) {
         }
     })
 }
+
+func TestClientSearchPhoneAndRemove(t *testing.T) {
+    t.Run("Search telefon önekiyle eşleşen müşteriyi döndürür", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        mustAdd(t, repo, 2, "Veli", "5559876")
+        mustAdd(t, repo, 3, "Can", "5440000")
+        svc := product.NewClientService(repo)
+        if ids := idsOf(svc.Search("5551")); !sameInts(ids, []int{1}) {
+            t.Errorf("Search(\"5551\") ID'leri %v, beklenen [1]", ids)
+        }
+    })
+    t.Run("Search '+' ile başlayan telefon önekini kayıtlı telefonun başıyla eşleştirir", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "+905551234567")
+        mustAdd(t, repo, 2, "Veli", "5559876")
+        svc := product.NewClientService(repo)
+        if ids := idsOf(svc.Search("+90")); !sameInts(ids, []int{1}) {
+            t.Errorf("Search(\"+90\") ID'leri %v, beklenen [1]", ids)
+        }
+    })
+    t.Run("Search telefon önekinin başında olmayan eşleşmeyi saymaz", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "15551234")
+        svc := product.NewClientService(repo)
+        if ids := idsOf(svc.Search("555")); !sameInts(ids, []int{}) {
+            t.Errorf("Search(\"555\") ID'leri %v, beklenen boş", ids)
+        }
+    })
+    t.Run("Search adı ve telefonu aynı önekle eşleşen müşteriyi yalnızca bir kez döndürür", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "+90 Ali", "+905551234567")
+        svc := product.NewClientService(repo)
+        if ids := idsOf(svc.Search("+90")); !sameInts(ids, []int{1}) {
+            t.Errorf("Search(\"+90\") ID'leri %v, beklenen [1]", ids)
+        }
+    })
+    t.Run("Search telefonla eşleşenleri de ada göre, eşitlikte ID'ye göre sıralar", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Zeynep", "5550001")
+        mustAdd(t, repo, 2, "Ali", "5557777")
+        mustAdd(t, repo, 3, "Can", "5550002")
+        mustAdd(t, repo, 4, "Ali", "5558888")
+        svc := product.NewClientService(repo)
+        if ids := idsOf(svc.Search("555")); !sameInts(ids, []int{2, 4, 3, 1}) {
+            t.Errorf("Search ID sırası %v, beklenen [2 4 3 1]", ids)
+        }
+    })
+    t.Run("Remove sonrası Search silinen müşteriyi döndürmez", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        mustAdd(t, repo, 2, "Veli", "5559876")
+        svc := product.NewClientService(repo)
+        if err := svc.Remove(1); err != nil {
+            t.Fatalf("Remove hata verdi: %v", err)
+        }
+        if ids := idsOf(svc.Search("555")); !sameInts(ids, []int{2}) {
+            t.Errorf("Search ID'leri %v, beklenen [2]", ids)
+        }
+    })
+    t.Run("Remove verilen ID'li müşteriyi depodan siler ve nil hata döndürür", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        mustAdd(t, repo, 2, "Veli", "5559876")
+        svc := product.NewClientService(repo)
+        if err := svc.Remove(1); err != nil {
+            t.Fatalf("Remove hata verdi: %v", err)
+        }
+        if ids := idsOf(repo.All()); !sameInts(ids, []int{2}) {
+            t.Errorf("depo ID'leri %v, beklenen [2]", ids)
+        }
+    })
+    t.Run("Remove ile silinen müşteri için Get ErrClientNotFound verir", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        svc := product.NewClientService(repo)
+        if err := svc.Remove(1); err != nil {
+            t.Fatalf("Remove hata verdi: %v", err)
+        }
+        if _, err := repo.Get(1); !errors.Is(err, product.ErrClientNotFound) {
+            t.Errorf("ErrClientNotFound bekleniyordu, alinan %v", err)
+        }
+    })
+    t.Run("Remove olmayan ID için ErrClientNotFound verir ve depoyu değiştirmez", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        svc := product.NewClientService(repo)
+        if err := svc.Remove(7); !errors.Is(err, product.ErrClientNotFound) {
+            t.Fatalf("ErrClientNotFound bekleniyordu, alinan %v", err)
+        }
+        if ids := idsOf(repo.All()); !sameInts(ids, []int{1}) {
+            t.Errorf("depo ID'leri %v, beklenen [1]", ids)
+        }
+    })
+    t.Run("Remove aynı müşteriyi ikinci kez silmeye çalışınca ErrClientNotFound verir", func(t *testing.T) {
+        repo := product.NewClientRepo()
+        mustAdd(t, repo, 1, "Ali", "5551234")
+        svc := product.NewClientService(repo)
+        if err := svc.Remove(1); err != nil {
+            t.Fatalf("ilk Remove hata verdi: %v", err)
+        }
+        if err := svc.Remove(1); !errors.Is(err, product.ErrClientNotFound) {
+            t.Errorf("ikinci Remove için ErrClientNotFound bekleniyordu, alinan %v", err)
+        }
+    })
+}
