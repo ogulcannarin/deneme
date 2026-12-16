@@ -16,7 +16,7 @@ type survey struct {
 	options  []string
 	optSet   map[string]bool
 	votes    map[string]int
-	voters   map[string]bool
+	voters   map[string]string
 	open     bool
 }
 
@@ -66,33 +66,42 @@ func (s *SurveyService) Create(question string, options []string) (int, error) {
 		options:  opts,
 		optSet:   set,
 		votes:    make(map[string]int),
-		voters:   make(map[string]bool),
+		voters:   make(map[string]string),
 		open:     true,
 	}
 	return id, nil
 }
 
-// Vote records one vote from voter for option.
+// Vote records one vote from voter for option. A voter who has already voted
+// in an open survey has the earlier vote replaced by the new one.
 func (s *SurveyService) Vote(id int, voter, option string) error {
+	_, err := s.castVote(id, voter, option)
+	return err
+}
+
+// castVote validates and records a vote. It reports whether the voter had a
+// previous vote that was replaced. A rejected vote changes nothing.
+func (s *SurveyService) castVote(id int, voter, option string) (bool, error) {
 	v, err := s.get(id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !v.optSet[option] {
-		return ErrSurveyRule
+		return false, ErrSurveyRule
 	}
 	if strings.TrimSpace(voter) == "" {
-		return ErrSurveyRule
+		return false, ErrSurveyRule
 	}
 	if !v.open {
-		return ErrSurveyRule
+		return false, ErrSurveyRule
 	}
-	if v.voters[voter] {
-		return ErrSurveyRule
+	prev, had := v.voters[voter]
+	if had {
+		v.votes[prev]--
 	}
-	v.voters[voter] = true
+	v.voters[voter] = option
 	v.votes[option]++
-	return nil
+	return had, nil
 }
 
 // Close closes a survey; closing a closed survey is not an error.
