@@ -1,6 +1,7 @@
 # Pure standard-library QR code decoder working on a module matrix.
 # Rows are listed top to bottom, columns left to right, 1 = dark, 0 = light.
-# The matrix must contain only the symbol (no quiet zone).
+# The matrix may contain the symbol alone or the symbol surrounded by an
+# equal-width all-zero quiet zone on all four sides; the quiet zone is stripped.
 from typing import Sequence
 
 _GF_EXP: list[int] = [0] * 512
@@ -104,6 +105,33 @@ def _format_codeword(data5: int) -> int:
 
 
 _FORMAT_CODES: list[int] = [_format_codeword(d) for d in range(32)]
+
+
+def _check_square(matrix: Sequence[Sequence[int]]) -> int:
+    if not isinstance(matrix, (list, tuple)) or len(matrix) == 0:
+        raise ValueError('matrix must be a non-empty list of rows')
+    size = len(matrix)
+    for row in matrix:
+        if not isinstance(row, (list, tuple)) or len(row) != size:
+            raise ValueError('matrix must be square')
+        for value in row:
+            if not isinstance(value, int) or value not in (0, 1):
+                raise ValueError('module values must be 0 or 1')
+    return size
+
+
+def _quiet_zone_width(matrix: Sequence[Sequence[int]], n: int) -> int:
+    width = 0
+    for k in range(1, (n - 1) // 2 + 1):
+        top_bottom_clear = not any(matrix[k - 1]) and not any(matrix[n - k])
+        left_right_clear = (
+            not any(matrix[r][k - 1] for r in range(n))
+            and not any(matrix[r][n - k] for r in range(n))
+        )
+        if not (top_bottom_clear and left_right_clear):
+            break
+        width = k
+    return width
 
 
 def _validate_matrix(matrix: Sequence[Sequence[int]]) -> int:
@@ -454,6 +482,10 @@ def _parse_stream(bits: list[int], version: int) -> str:
 
 
 def decode_matrix(matrix: Sequence[Sequence[int]]) -> str:
+    n = _check_square(matrix)
+    width = _quiet_zone_width(matrix, n)
+    if width:
+        matrix = [list(row[width:n - width]) for row in matrix[width:n - width]]
     n = _validate_matrix(matrix)
     version = (n - 21) // 4 + 1
     grid = [list(row) for row in matrix]
