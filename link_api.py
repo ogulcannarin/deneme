@@ -1,0 +1,67 @@
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from link_service import LinkService
+
+
+def _error(status: int, message: str) -> tuple[int, dict[str, Any]]:
+    return status, {"error": message}
+
+
+def _create(service: "LinkService", body: Optional[dict[str, Any]]) -> tuple[int, dict[str, Any]]:
+    if not isinstance(body, dict):
+        return _error(400, "request body must be a JSON object")
+    if "url" not in body:
+        return _error(400, "url is required")
+    try:
+        code = service.shorten(body["url"], body.get("code"))
+    except ValueError as exc:
+        return _error(400, str(exc) or "invalid data")
+    return 201, {"code": code}
+
+
+def handle(
+    service: "LinkService",
+    method: str,
+    path: str,
+    body: Optional[dict[str, Any]] = None,
+) -> tuple[int, dict[str, Any]]:
+    if not isinstance(path, str):
+        return _error(404, "route not found")
+    segments = path.split("/")
+    if len(segments) < 2 or segments[0] != "" or segments[1] != "links":
+        return _error(404, "route not found")
+
+    if len(segments) == 2:
+        if method == "POST":
+            return _create(service, body)
+        return _error(404, "route not found")
+
+    if len(segments) == 3 and segments[2] != "":
+        code = segments[2]
+        if method == "GET":
+            try:
+                location = service.resolve(code)
+            except KeyError:
+                return _error(404, "link not found")
+            return 302, {"location": location}
+        if method == "DELETE":
+            try:
+                service.delete(code)
+            except KeyError:
+                return _error(404, "link not found")
+            return 200, {"deleted": code}
+        return _error(404, "route not found")
+
+    if len(segments) == 4 and segments[2] != "" and segments[3] == "stats":
+        code = segments[2]
+        if method == "GET":
+            try:
+                url = service.get_url(code)
+                hit_count = service.hits(code)
+            except KeyError:
+                return _error(404, "link not found")
+            return 200, {"code": code, "url": url, "hits": hit_count}
+        return _error(404, "route not found")
+
+    return _error(404, "route not found")
