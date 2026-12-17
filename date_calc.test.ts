@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isLeapYear, daysInMonth, dayOfYear } from './date_calc';
+import { isLeapYear, daysInMonth, dayOfYear, addDays } from './date_calc';
 
 describe('isLeapYear', () => {
   it('isLeapYear 2024 yılı için true döndürür', () => {
@@ -122,5 +122,79 @@ describe('dayOfYear', () => {
     expect(() => dayOfYear(2024, 1, 1.5)).toThrow(RangeError);
     expect(() => dayOfYear(2024, Infinity, 1)).toThrow(RangeError);
     expect(() => dayOfYear(2024, 1, '1' as unknown as number)).toThrow(RangeError);
+  });
+});
+
+describe('addDays', () => {
+  it('addDays n=0 iken aynı tarihi {year, month, day} nesnesi olarak döndürür', () => {
+    expect(addDays(2024, 1, 15, 0)).toEqual({ year: 2024, month: 1, day: 15 });
+  });
+  it('addDays n=1 ile bir gün sonrasını döndürür (2023-01-10 -> 2023-01-11)', () => {
+    expect(addDays(2023, 1, 10, 1)).toEqual({ year: 2023, month: 1, day: 11 });
+  });
+  it('addDays ay sınırını geçer: 2023-01-31 + 1 gün = 2023-02-01', () => {
+    expect(addDays(2023, 1, 31, 1)).toEqual({ year: 2023, month: 2, day: 1 });
+  });
+  it('addDays yıl sınırını geçer: 2023-12-31 + 1 gün = 2024-01-01', () => {
+    expect(addDays(2023, 12, 31, 1)).toEqual({ year: 2024, month: 1, day: 1 });
+  });
+  it('addDays artık yılda 28 Şubat + 1 gün = 29 Şubat döndürür', () => {
+    expect(addDays(2024, 2, 28, 1)).toEqual({ year: 2024, month: 2, day: 29 });
+  });
+  it('addDays artık olmayan yılda 28 Şubat + 1 gün = 1 Mart döndürür', () => {
+    expect(addDays(2023, 2, 28, 1)).toEqual({ year: 2023, month: 3, day: 1 });
+  });
+  it('addDays 1900 yılında 28 Şubat + 1 gün = 1 Mart döndürür (1900 artık yıl değil)', () => {
+    expect(addDays(1900, 2, 28, 1)).toEqual({ year: 1900, month: 3, day: 1 });
+  });
+  it('addDays 2000 yılında 28 Şubat + 1 gün = 29 Şubat döndürür (400e bölünür)', () => {
+    expect(addDays(2000, 2, 28, 1)).toEqual({ year: 2000, month: 2, day: 29 });
+  });
+  it('addDays 1999-12-31 + 1 gün = 2000-01-01 döndürür', () => {
+    expect(addDays(1999, 12, 31, 1)).toEqual({ year: 2000, month: 1, day: 1 });
+  });
+  it('addDays n negatifse geri gider: 2024-03-01 - 1 gün = 2024-02-29', () => {
+    expect(addDays(2024, 3, 1, -1)).toEqual({ year: 2024, month: 2, day: 29 });
+  });
+  it('addDays negatif n yıl sınırını geçer: 2024-01-01 - 1 gün = 2023-12-31', () => {
+    expect(addDays(2024, 1, 1, -1)).toEqual({ year: 2023, month: 12, day: 31 });
+  });
+  it('addDays n=-31 ile 2023-03-01 - 31 gün = 2023-01-29 döndürür', () => {
+    expect(addDays(2023, 3, 1, -31)).toEqual({ year: 2023, month: 1, day: 29 });
+  });
+  it('addDays 2024-01-01 + 366 gün = 2025-01-01 döndürür (2024 artık yıl)', () => {
+    expect(addDays(2024, 1, 1, 366)).toEqual({ year: 2025, month: 1, day: 1 });
+  });
+  it('addDays 2000-01-01 + 146097 gün (400 yıl) = 2400-01-01 döndürür', () => {
+    expect(addDays(2000, 1, 1, 146097)).toEqual({ year: 2400, month: 1, day: 1 });
+  });
+  it('addDays yıl 1, 1 Ocak ve n=0 için 1 Ocak yıl 1 döndürür (sınır geçerlidir)', () => {
+    expect(addDays(1, 1, 1, 0)).toEqual({ year: 1, month: 1, day: 1 });
+  });
+  it('addDays 2 Ocak yıl 1 ve n=-1 için 1 Ocak yıl 1 döndürür (sınır geçerlidir)', () => {
+    expect(addDays(1, 1, 2, -1)).toEqual({ year: 1, month: 1, day: 1 });
+  });
+  it('addDays 1 Ocak yıl 1 ve n=-1 için RangeError fırlatır (sonuç yıl 1 öncesi)', () => {
+    expect(() => addDays(1, 1, 1, -1)).toThrow(RangeError);
+  });
+  it('addDays 1 Mart yıl 1 ve n=-59 için 1 Ocak yıl 1 döndürür, n=-60 için RangeError fırlatır', () => {
+    expect(addDays(1, 3, 1, -59)).toEqual({ year: 1, month: 1, day: 1 });
+    expect(() => addDays(1, 3, 1, -60)).toThrow(RangeError);
+  });
+  it('addDays geçersiz tarihte RangeError fırlatır (yıl 0, ay 13, gün 0, 31 Nisan, 29 Şubat 2023)', () => {
+    expect(() => addDays(0, 1, 1, 1)).toThrow(RangeError);
+    expect(() => addDays(2024, 13, 1, 1)).toThrow(RangeError);
+    expect(() => addDays(2024, 1, 0, 1)).toThrow(RangeError);
+    expect(() => addDays(2023, 4, 31, 1)).toThrow(RangeError);
+    expect(() => addDays(2023, 2, 29, 1)).toThrow(RangeError);
+  });
+  it('addDays geçersiz tarihte n=0 olsa bile RangeError fırlatır', () => {
+    expect(() => addDays(2023, 2, 29, 0)).toThrow(RangeError);
+  });
+  it('addDays n tam sayı değilse RangeError fırlatır (kesir, NaN, Infinity, metin)', () => {
+    expect(() => addDays(2024, 1, 1, 1.5)).toThrow(RangeError);
+    expect(() => addDays(2024, 1, 1, NaN)).toThrow(RangeError);
+    expect(() => addDays(2024, 1, 1, Infinity)).toThrow(RangeError);
+    expect(() => addDays(2024, 1, 1, '1' as unknown as number)).toThrow(RangeError);
   });
 });

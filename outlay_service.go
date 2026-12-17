@@ -33,9 +33,9 @@ func (s *OutlayService) repo() *OutlayRepo {
 }
 
 // Record adds a new outlay with the next ID.
-func (s *OutlayService) Record(day, category string, cents int) (Outlay, error) {
+func (s *OutlayService) Record(day, category string, cents int, note string) (Outlay, error) {
 	r := s.repo()
-	o, err := NewOutlay(r.maxID()+1, day, category, cents)
+	o, err := NewOutlay(r.maxID()+1, day, category, cents, note)
 	if err != nil {
 		return Outlay{}, ErrBadOutlay
 	}

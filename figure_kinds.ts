@@ -58,3 +58,23 @@ export class Rect implements Shape {
     return 2 * (this.width + this.height);
   }
 }
+
+export class Square implements Shape {
+  name: string;
+  side: number;
+
+  constructor(name: string, side: number) {
+    checkName(name);
+    checkPositive("side", side);
+    this.name = name;
+    this.side = side;
+  }
+
+  area(): number {
+    return this.side * this.side;
+  }
+
+  perimeter(): number {
+    return 4 * this.side;
+  }
+}

@@ -2,21 +2,21 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `alias_api.test.ts`, the acceptance suite the task owner approved before any code was written (tsdb20ee5b4291).
+- Tests: `alias_api.test.ts`, the acceptance suite the task owner approved before any code was written (tse9cb0f49ada7).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
 - Result: 45 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
-| HTTP arayüzü > DELETE /links/<code> 204 ve {} döner ve bağlantıyı siler | passed |
+| HTTP arayüzü > DELETE /links/<code> 200 ve { deleted: <kod> } döner ve bağlantıyı siler | passed |
 | HTTP arayüzü > DELETE /links/<code> bilinmeyen kodda 404 döner | passed |
 | HTTP arayüzü > GET /health gibi bilinmeyen yollar 404 döner | passed |
 | HTTP arayüzü > GET /links/ (kod yok) 404 döner | passed |
 | HTTP arayüzü > GET /links/<code> 302 ve { location } döner ve tıklamayı sayar | passed |
 | HTTP arayüzü > GET /links/<code> bilinmeyen kodda 404 döner ve error metni içerir | passed |
 | HTTP arayüzü > GET /links/<code>/ sondaki eğik çizgiyle 404 döner ve tıklamayı saymaz | passed |
-| HTTP arayüzü > GET /links/<code>/stats 200 ve { url, hits } döner; hits başlangıçta 0 olur | passed |
+| HTTP arayüzü > GET /links/<code>/stats 200 ve { code, url, hits } döner; hits başlangıçta 0 olur | passed |
 | HTTP arayüzü > GET /links/<code>/stats bilinmeyen kodda 404 döner | passed |
 | HTTP arayüzü > GET /links/<code>/stats tıklanma sayısını artırmaz | passed |
 | HTTP arayüzü > GET /links/a/b gibi fazla segmentli yol 404 döner | passed |

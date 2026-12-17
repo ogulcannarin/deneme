@@ -26,11 +26,18 @@ export class PersonService {
     return p;
   }
 
+  remove(id: number): void {
+    this.repo.remove(id);
+  }
+
   search(prefix: string): Person[] {
     const lower = prefix.toLowerCase();
     return this.repo
       .all()
-      .filter((p) => p.name.toLowerCase().startsWith(lower))
+      .filter(
+        (p) =>
+          p.name.toLowerCase().startsWith(lower) || p.phone.startsWith(prefix),
+      )
       .sort((a, b) => {
         const ka = a.name.toLowerCase();
         const kb = b.name.toLowerCase();

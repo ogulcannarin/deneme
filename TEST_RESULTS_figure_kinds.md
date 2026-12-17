@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `figure_kinds.test.ts`, the acceptance suite the task owner approved before any code was written (ts3793aef2cc74).
+- Tests: `figure_kinds.test.ts`, the acceptance suite the task owner approved before any code was written (ts4b3527a03cc7).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 27 passed, 0 failed.
+- Result: 37 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -36,3 +36,13 @@ Written by the delivery server from the recorded test run, not by the coding age
 | ShapeRegistry > remove sonrası totalArea kaldırılan şeklin alanını çıkarır | passed |
 | ShapeRegistry > remove var olan adı kaldırır ve true döndürür | passed |
 | ShapeRegistry > totalArea tüm kayıtlı şekillerin alanlarının toplamını döndürür | passed |
+| ShapeRegistry.byPerimeter > byPerimeter eşit çevrede şekilleri ekleniş sırasıyla döndürür | passed |
+| ShapeRegistry.byPerimeter > byPerimeter kaldırılan şekli listeye koymaz | passed |
+| ShapeRegistry.byPerimeter > byPerimeter kayıtlı şekilleri çevreye göre artan sırada adlarıyla döndürür | passed |
+| Square > Square Shape türü olarak ShapeRegistry e eklenebilir | passed |
+| Square > Square adını name üyesinde saklar | passed |
+| Square > Square alanı kenar*kenar ve çevresi 4*kenar döndürür | passed |
+| Square > Square boş adla RangeError fırlatır | passed |
+| Square > Square en küçük pozitif kenar 0.001 kabul eder | passed |
+| Square > Square kenarı 0 iken RangeError fırlatır | passed |
+| Square > Square negatif kenarda RangeError fırlatır | passed |

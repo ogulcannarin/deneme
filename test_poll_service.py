@@ -124,12 +124,44 @@ class ServiceVoteTests(unittest.TestCase):
         s.vote(pid, ' ', 'a')
         self.assertEqual(s.results(pid)['a'], 1)
 
-    def test_same_voter_twice_raises(self):
-        '''ayni secmen ayni ankette ikinci kez oy verirse ValueError verir.'''
+    def test_same_voter_twice_replaces(self):
+        '''acik ankette ayni secmen ikinci kez oy verirse hata olmaz; eski oy silinir, yeni secenek sayilir.'''
+        s, pid = setup_poll()
+        s.vote(pid, 'ann', 'a')
+        s.vote(pid, 'ann', 'b')
+        self.assertEqual(s.results(pid), {'a': 0, 'b': 1})
+
+    def test_same_voter_same_option_unchanged(self):
+        '''ayni secmen ayni secenege yeniden oy verirse sonuc degismez (a: 1).'''
+        s, pid = setup_poll()
+        s.vote(pid, 'ann', 'a')
+        s.vote(pid, 'ann', 'a')
+        self.assertEqual(s.results(pid), {'a': 1, 'b': 0})
+
+    def test_repeat_vote_counted_once(self):
+        '''yeniden oy veren secmenin oyu bir kez sayilir: toplam 2, a: 1, b: 1.'''
+        s, pid = setup_poll()
+        s.vote(pid, 'ann', 'a')
+        s.vote(pid, 'bob', 'a')
+        s.vote(pid, 'ann', 'b')
+        self.assertEqual(s.results(pid), {'a': 1, 'b': 1})
+
+    def test_repeat_unknown_option_keeps_vote(self):
+        '''acik ankette yeniden oy icin bilinmeyen secenek ValueError verir ve eski oy degismez.'''
         s, pid = setup_poll()
         s.vote(pid, 'ann', 'a')
         with self.assertRaises(ValueError):
+            s.vote(pid, 'ann', 'zz')
+        self.assertEqual(s.results(pid), {'a': 1, 'b': 0})
+
+    def test_repeat_closed_poll_keeps_vote(self):
+        '''kapali anket icin oy degistirme ValueError verir ve eski oy degismez.'''
+        s, pid = setup_poll()
+        s.vote(pid, 'ann', 'a')
+        s.close(pid)
+        with self.assertRaises(ValueError):
             s.vote(pid, 'ann', 'b')
+        self.assertEqual(s.results(pid), {'a': 1, 'b': 0})
 
     def test_same_voter_other_poll_allowed(self):
         '''ayni secmen baska bir ankette oy verebilir.'''
@@ -300,6 +332,19 @@ class ApiVoteTests(unittest.TestCase):
         s, pid = setup_poll()
         self.assertEqual(handle(s, 'POST', vpath(pid), vote_body('ann', 'a')), (201, {'results': {'a': 1, 'b': 0}}))
 
+    def test_vote_change_returns_200_results(self):
+        '''ayni secmen farkli secenek secerse (200, {'results': ...}) doner ve oy degisir.'''
+        s, pid = setup_poll()
+        handle(s, 'POST', vpath(pid), vote_body('ann', 'a'))
+        self.assertEqual(handle(s, 'POST', vpath(pid), vote_body('ann', 'b')), (200, {'results': {'a': 0, 'b': 1}}))
+
+    def test_vote_second_voter_201(self):
+        '''farkli bir secmenin ilk oyu 201 doner.'''
+        s, pid = setup_poll()
+        handle(s, 'POST', vpath(pid), vote_body('ann', 'a'))
+        status, out = handle(s, 'POST', vpath(pid), vote_body('bob', 'b'))
+        self.assertEqual(status, 201)
+
     def test_vote_missing_poll_404(self):
         '''olmayan ankete oy 404 doner.'''
         status, out = handle(svc(), 'POST', vpath(99), vote_body())
@@ -316,16 +361,25 @@ class ApiVoteTests(unittest.TestCase):
         status, out = handle(s, 'POST', vpath(pid), vote_body('ann', 'zz'))
         self.assertEqual(status, 409)
 
+    def test_vote_change_invalid_option_409_keeps_vote(self):
+        '''yeniden oy icin gecersiz secenek 409 doner ve eski oy korunur.'''
+        s, pid = setup_poll()
+        handle(s, 'POST', vpath(pid), vote_body('ann', 'a'))
+        status, out = handle(s, 'POST', vpath(pid), vote_body('ann', 'zz'))
+        self.assertEqual(status, 409)
+        self.assertEqual(s.results(pid), {'a': 1, 'b': 0})
+
     def test_vote_empty_voter_409(self):
         '''bos secmen ('') icin 409 doner.'''
         s, pid = setup_poll()
         status, out = handle(s, 'POST', vpath(pid), vote_body('', 'a'))
         self.assertEqual(status, 409)
 
-    def test_vote_duplicate_voter_409(self):
-        '''ayni secmen ikinci kez oy verirse 409 doner.'''
+    def test_vote_change_closed_409(self):
+        '''kapali ankette oy degistirme 409 doner.'''
         s, pid = setup_poll()
         handle(s, 'POST', vpath(pid), vote_body('ann', 'a'))
+        s.close(pid)
         status, out = handle(s, 'POST', vpath(pid), vote_body('ann', 'b'))
         self.assertEqual(status, 409)
 

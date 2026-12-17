@@ -36,4 +36,19 @@ export class ShapeRegistry {
     this.shapes.splice(index, 1);
     return true;
   }
+
+  byPerimeter(): string[] {
+    const sorted = this.shapes.slice().sort((a, b) => {
+      const pa = a.perimeter();
+      const pb = b.perimeter();
+      if (pa < pb) {
+        return -1;
+      }
+      if (pa > pb) {
+        return 1;
+      }
+      return 0;
+    });
+    return sorted.map((s) => s.name);
+  }
 }

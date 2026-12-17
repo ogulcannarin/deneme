@@ -16,14 +16,14 @@ export class SpendService {
     this.repo = repo;
   }
 
-  record(day: string, category: string, cents: number): Spend {
+  record(day: string, category: string, cents: number, note: string = ""): Spend {
     let maxId = 0;
     for (const existing of this.repo.all()) {
       if (existing.id > maxId) {
         maxId = existing.id;
       }
     }
-    const s = new Spend(maxId + 1, day, category, cents);
+    const s = new Spend(maxId + 1, day, category, cents, note);
     this.repo.add(s);
     return s;
   }

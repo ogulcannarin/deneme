@@ -43,3 +43,52 @@ export function dayOfYear(year: number, month: number, day: number): number {
   const leapBonus = month > 2 && isLeapYear(year) ? 1 : 0;
   return CUMULATIVE_BEFORE_MONTH[month - 1] + leapBonus + day;
 }
+
+// Number of days in all years before `year` (counted from 0001-01-01).
+function daysBeforeYear(year: number): number {
+  const y = year - 1;
+  return y * 365 + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400);
+}
+
+// Ordinal day number where 0001-01-01 is 1.
+function toOrdinal(year: number, month: number, day: number): number {
+  return daysBeforeYear(year) + dayOfYear(year, month, day);
+}
+
+function fromOrdinal(ordinal: number): { year: number; month: number; day: number } {
+  let rem = ordinal - 1;
+  const cycles = Math.floor(rem / 146097);
+  rem -= cycles * 146097;
+  let year = 1 + cycles * 400;
+  for (;;) {
+    const len = isLeapYear(year) ? 366 : 365;
+    if (rem < len) {
+      break;
+    }
+    rem -= len;
+    year += 1;
+  }
+  let month = 1;
+  while (rem >= daysInMonth(year, month)) {
+    rem -= daysInMonth(year, month);
+    month += 1;
+  }
+  return { year, month, day: rem + 1 };
+}
+
+export function addDays(
+  year: number,
+  month: number,
+  day: number,
+  n: number
+): { year: number; month: number; day: number } {
+  const base = toOrdinal(year, month, day);
+  if (!isInteger(n)) {
+    throw new RangeError("n must be an integer");
+  }
+  const target = base + n;
+  if (target < 1) {
+    throw new RangeError("result is before year 1");
+  }
+  return fromOrdinal(target);
+}

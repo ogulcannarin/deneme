@@ -13,6 +13,11 @@ class Order:
         else:
             self._lines[sku] = [base_cents, qty]
 
+    def remove_line(self, sku: str) -> None:
+        if sku not in self._lines:
+            raise KeyError(sku)
+        del self._lines[sku]
+
     def total(self) -> int:
         result = 0
         for base_cents, total_qty in self._lines.values():

@@ -1,6 +1,9 @@
 package product
 
-import "errors"
+import (
+	"errors"
+	"sort"
+)
 
 // ErrNoPath is returned when no path connects the two nodes.
 var ErrNoPath = errors.New("no path")
@@ -60,4 +63,35 @@ func (g *Graph) ShortestPath(from, to string) ([]string, error) {
 		cur = next
 	}
 	return path, nil
+}
+
+// Reachable returns every node reachable from `from` (excluding `from`itself),
+// in alphabetical order. It returns ErrUnknownNode if `from` is not in the graph.
+// If nothing is reachable, an empty slice and a nil error are returned.
+func (g *Graph) Reachable(from string) ([]string, error) {
+	if _, ok := g.adj[from]; !ok {
+		return nil, ErrUnknownNode
+	}
+
+	visited := map[string]struct{}{from: {}}
+	stack := []string{from}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for n := range g.adj[cur] {
+			if _, seen := visited[n]; !seen {
+				visited[n] = struct{}{}
+				stack = append(stack, n)
+			}
+		}
+	}
+
+	out := make([]string, 0, len(visited)-1)
+	for n := range visited {
+		if n != from {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }

@@ -33,6 +33,21 @@ func (g *Graph) AddEdge(a, b string) {
 	g.adj[b][a] = struct{}{}
 }
 
+// RemoveEdge removes the undirected edge between a and b in both directions.
+// Nodes are never removed. If the edge or either node does not exist, nothing
+// happens and no node is created.
+func (g *Graph) RemoveEdge(a, b string) {
+	if g == nil || g.adj == nil {
+		return
+	}
+	if m, ok := g.adj[a]; ok {
+		delete(m, b)
+	}
+	if m, ok := g.adj[b]; ok {
+		delete(m, a)
+	}
+}
+
 // Neighbors returns the neighbours of n in alphabetical order.
 // An unknown node yields an empty slice.
 func (g *Graph) Neighbors(n string) []string {

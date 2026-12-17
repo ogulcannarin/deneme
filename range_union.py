@@ -1,5 +1,7 @@
 """Closed integer interval merging using a sort-and-sweep approach."""
 
+__all__ = ["merge", "total_length"]
+
 
 def merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Merge overlapping and touching closed intervals.
@@ -20,3 +22,19 @@ def merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
         else:
             result.append((start, end))
     return result
+
+
+def total_length(intervals: list[tuple[int, int]]) -> int:
+    """Return the total length of the union of the given closed intervals.
+
+    Every interval is validated against the raw input first, so an invalid
+    interval raises ValueError wherever it appears in the list. The intervals
+    are then merged with merge, and the lengths (end - start) of the merged
+    intervals are summed. An empty input yields 0.
+    """
+    for start, end in intervals:
+        if start > end:
+            raise ValueError("invalid interval: start " + str(start) + " is greater than end " + str(end))
+
+    merged = merge(intervals)
+    return sum(end - start for start, end in merged)

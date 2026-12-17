@@ -68,12 +68,18 @@ func (s *ClientService) Rename(id int, name string) (Client, error) {
 	return c, nil
 }
 
-// Search returns clients whose name starts with prefix (case-insensitive), sorted by name then ID.
+// Remove deletes the client with the given ID; a missing ID yields ErrClientNotFound.
+func (s *ClientService) Remove(id int) error {
+	return s.repo().Remove(id)
+}
+
+// Search returns clients whose name starts with prefix (case-insensitive) or whose
+// phone starts with prefix, each client once, sorted by name then ID.
 func (s *ClientService) Search(prefix string) []Client {
 	lp := strings.ToLower(prefix)
 	out := make([]Client, 0)
 	for _, c := range s.repo().All() {
-		if strings.HasPrefix(strings.ToLower(c.Name), lp) {
+		if strings.HasPrefix(strings.ToLower(c.Name), lp) || strings.HasPrefix(c.Phone, prefix) {
 			out = append(out, c)
 		}
 	}
