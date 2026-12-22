@@ -75,6 +75,36 @@ class MergeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge([(9, 1), (2, 3)])
 
+    def test_merge_girdiyi_degistirmez(self):
+        """merge [(5,6),(1,2),(3,4)] için [(1,2),(3,4),(5,6)] döndürmeli ve girdi listesi aynı sırada kalmalı."""
+        a = [(5, 6), (1, 2), (3, 4)]
+        result = merge(a)
+        self.assertEqual(result, [(1, 2), (3, 4), (5, 6)])
+        self.assertEqual(a, [(5, 6), (1, 2), (3, 4)])
+
+    def test_merge_girdi_icerigi_ve_sirasi_korunur(self):
+        """Örtüşen girdi [(3,8),(1,5),(3,4),(10,10)] için merge [(1,8),(10,10)] döndürmeli ve girdi aynen kalmalı."""
+        a = [(3, 8), (1, 5), (3, 4), (10, 10)]
+        before = list(a)
+        result = merge(a)
+        self.assertEqual(result, [(1, 8), (10, 10)])
+        self.assertEqual(a, before)
+
+    def test_merge_tekrar_cagri_ayni_sonuc(self):
+        """Aynı liste ile merge iki kez çağrılınca iki sonuç da eşit olmalı."""
+        a = [(5, 6), (1, 2), (3, 4)]
+        first = merge(a)
+        second = merge(a)
+        self.assertEqual(first, second)
+        self.assertEqual(first, [(1, 2), (3, 4), (5, 6)])
+
+    def test_gecersiz_girdide_merge_listeyi_degistirmez(self):
+        """Geçersiz aralık içeren girdide merge ValueError fırlatmalı ve liste değişmemeli."""
+        a = [(1, 2), (9, 1), (5, 6)]
+        with self.assertRaises(ValueError):
+            merge(a)
+        self.assertEqual(a, [(1, 2), (9, 1), (5, 6)])
+
 
 class TotalLengthTests(unittest.TestCase):
     def test_toplam_bos_girdi_sifir(self):
@@ -118,6 +148,28 @@ class TotalLengthTests(unittest.TestCase):
         """Geçersiz (5,3) aralığı listenin sonunda olsa da total_length ValueError fırlatmalı."""
         with self.assertRaises(ValueError):
             total_length([(1, 2), (4, 6), (5, 3)])
+
+    def test_total_length_girdiyi_degistirmez(self):
+        """[(5,6),(1,2),(3,4)] için total_length 3 döndürmeli ve girdi listesi aynı sırada kalmalı."""
+        a = [(5, 6), (1, 2), (3, 4)]
+        result = total_length(a)
+        self.assertEqual(result, 3)
+        self.assertEqual(a, [(5, 6), (1, 2), (3, 4)])
+
+    def test_total_length_karisik_girdi_sirasi_korunur(self):
+        """Örtüşen karışık girdi için total_length sonrası liste aynen kalmalı ve sonuç 5 olmalı."""
+        a = [(8, 9), (1, 3), (7, 8), (2, 4), (10, 10)]
+        before = list(a)
+        result = total_length(a)
+        self.assertEqual(a, before)
+        self.assertEqual(result, 5)
+
+    def test_gecersiz_girdide_total_length_listeyi_degistirmez(self):
+        """Geçersiz aralık içeren girdide total_length ValueError fırlatmalı ve liste değişmemeli."""
+        a = [(1, 2), (9, 1), (5, 6)]
+        with self.assertRaises(ValueError):
+            total_length(a)
+        self.assertEqual(a, [(1, 2), (9, 1), (5, 6)])
 
 
 if __name__ == '__main__':
