@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_tier_pricing.py`, the acceptance suite the task owner approved before any code was written (ts17bfd0335d99).
+- Tests: `test_tier_pricing.py`, the acceptance suite the task owner approved before any code was written (tsa4561e2a36cf).
 - Run: docker sandbox, `python -m unittest -v test_tier_pricing.py`.
-- Result: 35 passed, 0 failed.
+- Result: 40 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -23,6 +23,8 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_large_order_line_gets_30_percent | passed |
 | test_negative_base_raises_value_error | passed |
 | test_negative_qty_raises_value_error | passed |
+| test_order_total_floors_discounted_unit_price | passed |
+| test_order_total_floors_each_sku_separately | passed |
 | test_qty_100_gets_30_percent | passed |
 | test_qty_10_gets_10_percent | passed |
 | test_qty_150_gets_30_percent | passed |
@@ -44,5 +46,8 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_same_sku_combined_quantity_reaches_tier | passed |
 | test_same_sku_sums_quantities | passed |
 | test_single_line_total | passed |
+| test_unit_price_337_50_returns_269 | passed |
+| test_unit_price_995_10_returns_895 | passed |
+| test_unit_price_floors_half_cent_case_5_10 | passed |
 
 Run them locally from this folder: `python -m unittest -v test_tier_pricing.py`.

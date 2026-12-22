@@ -49,6 +49,18 @@ class UnitPriceTests(unittest.TestCase):
         """%30 indirimde sonuc asagi yuvarlanir: unit_price(333, 100) == 233 olmali."""
         self.assertEqual(unit_price(333, 100), 233)
 
+    def test_unit_price_337_50_returns_269(self):
+        """unit_price(337, 50) 269 dondurmeli (%20 indirim 269.6, asagi yuvarlanir; 270 olmamali)."""
+        self.assertEqual(unit_price(337, 50), 269)
+
+    def test_unit_price_995_10_returns_895(self):
+        """unit_price(995, 10) 895 dondurmeli (%10 indirim 895.5, asagi yuvarlanir; 896 olmamali)."""
+        self.assertEqual(unit_price(995, 10), 895)
+
+    def test_unit_price_floors_half_cent_case_5_10(self):
+        """Yarim kurusta da asagi yuvarlanir: unit_price(5, 10) 4 dondurmeli (4.5 -> 4)."""
+        self.assertEqual(unit_price(5, 10), 4)
+
     def test_base_zero_is_accepted(self):
         """base_cents=0 kabul edilir: unit_price(0, 1) == 0 olmali."""
         self.assertEqual(unit_price(0, 1), 0)
@@ -121,6 +133,19 @@ class OrderTests(unittest.TestCase):
         order = Order()
         order.add_line('A', 1000, 100)
         self.assertEqual(order.total(), 70000)
+
+    def test_order_total_floors_discounted_unit_price(self):
+        """Siparis toplami asagi yuvarlanmis birim fiyatla hesaplanir: 'A',337,50 -> 269*50 = 13450."""
+        order = Order()
+        order.add_line('A', 337, 50)
+        self.assertEqual(order.total(), 13450)
+
+    def test_order_total_floors_each_sku_separately(self):
+        """Her sku ayri yuvarlanir: 'A',995,10 -> 895*10 = 8950 ve 'B',337,50 -> 13450, toplam 22400."""
+        order = Order()
+        order.add_line('A', 995, 10)
+        order.add_line('B', 337, 50)
+        self.assertEqual(order.total(), 22400)
 
     def test_empty_sku_raises_value_error(self):
         """Bos sku ('') ile add_line ValueError firlatmali."""
