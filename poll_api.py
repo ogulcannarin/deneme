@@ -82,6 +82,39 @@ def _get(service: PollService, poll_id: int) -> tuple[int, dict[str, Any]]:
     return 200, {'question': question, 'open': is_open_flag, 'results': results}
 
 
+def _add_option(service: PollService, poll_id: int, body: Any) -> tuple[int, dict[str, Any]]:
+    try:
+        current = service.options(poll_id)
+    except KeyError:
+        return _error(404, 'poll not found')
+    if not isinstance(body, dict):
+        return _error(400, 'body must be an object')
+    if 'option' not in body:
+        return _error(400, 'option is required')
+    option = body['option']
+    if not isinstance(option, str) or option == '':
+        return _error(400, 'option must be a non-empty string')
+    if option in current:
+        return _error(400, 'option already exists')
+    if not service.is_open(poll_id):
+        return _error(409, 'poll is closed')
+    try:
+        options = service.add_option(poll_id, option)
+    except KeyError:
+        return _error(404, 'poll not found')
+    except ValueError as exc:
+        return _error(400, str(exc))
+    return 201, {'options': options}
+
+
+def _percentages(service: PollService, poll_id: int) -> tuple[int, dict[str, Any]]:
+    try:
+        percentages = service.percentages(poll_id)
+    except KeyError:
+        return _error(404, 'poll not found')
+    return 200, {'percentages': percentages}
+
+
 def _route(service: PollService, method: str, path: str, body: Any) -> tuple[int, dict[str, Any]]:
     if not isinstance(method, str) or not isinstance(path, str):
         return _error(404, NOT_FOUND)
@@ -96,6 +129,10 @@ def _route(service: PollService, method: str, path: str, body: Any) -> tuple[int
             return _vote(service, poll_id, body)
         if method == 'POST' and parts[3] == 'close':
             return _close(service, poll_id)
+        if method == 'POST' and parts[3] == 'options':
+            return _add_option(service, poll_id, body)
+        if method == 'GET' and parts[3] == 'percentages':
+            return _percentages(service, poll_id)
         return _error(404, NOT_FOUND)
     if len(parts) == 3 and parts[0] == '' and parts[1] == 'polls' and method == 'GET':
         poll_id = _parse_id(parts[2])

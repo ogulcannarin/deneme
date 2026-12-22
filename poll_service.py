@@ -83,3 +83,25 @@ class PollService:
     def question(self, poll_id: int) -> str:
         poll = self._get(poll_id)
         return poll.question
+
+    def options(self, poll_id: int) -> list[str]:
+        poll = self._get(poll_id)
+        return list(poll.options)
+
+    def add_option(self, poll_id: int, option: str) -> list[str]:
+        poll = self._get(poll_id)
+        if not isinstance(option, str) or option == '':
+            raise ValueError('option must be a non-empty string')
+        if option in poll.options:
+            raise ValueError('option already exists')
+        if poll.closed:
+            raise ValueError('poll is closed')
+        poll.options.append(option)
+        return list(poll.options)
+
+    def percentages(self, poll_id: int) -> dict[str, float]:
+        counts = self.results(poll_id)
+        total = sum(counts.values())
+        if total == 0:
+            return {option: 0.0 for option in counts}
+        return {option: round(count * 100 / total, 1) for option, count in counts.items()}
