@@ -59,3 +59,26 @@ class LinkService:
             raise KeyError(code)
         del self._urls[code]
         del self._hits[code]
+
+    def update_url(self, code: str, url: str) -> None:
+        """Point an existing code to a new URL; hits are left unchanged."""
+        if not isinstance(code, str) or code not in self._urls:
+            raise KeyError(code)
+        if not isinstance(url, str) or not url.startswith(_URL_PREFIXES):
+            raise ValueError("url must start with http:// or https://")
+        self._urls[code] = url
+
+    def reset_hits(self, code: str) -> int:
+        """Set the hit count of a code to 0 and return the previous count."""
+        if not isinstance(code, str) or code not in self._hits:
+            raise KeyError(code)
+        previous = self._hits[code]
+        self._hits[code] = 0
+        return previous
+
+    def top(self, n: int) -> list[tuple[str, int]]:
+        """Return up to n (code, hits) pairs, most hits first, ties by code."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError("n must be a positive integer")
+        ranked = sorted(self._hits.items(), key=lambda item: (-item[1], item[0]))
+        return ranked[:n]
