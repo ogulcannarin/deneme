@@ -32,7 +32,7 @@ class Library:
         member_isbns = self._member_loans.get(member, set())
         if len(member_isbns) >= MAX_LOANS_PER_MEMBER:
             raise ValueError('member already has %d loans: %r' % (MAX_LOANS_PER_MEMBER, member))
-        if len(holders) >= self._total[isbn]:
+        if holders and len(holders) >= self._total[isbn]:
             raise ValueError('no free copy for isbn: %r' % (isbn,))
         # All checks passed: update both indexes together.
         holders.add(member)

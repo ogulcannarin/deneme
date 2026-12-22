@@ -16,4 +16,4 @@ def unit_price(base_cents: int, qty: int) -> int:
         pct = 10
     else:
         pct = 0
-    return base_cents * (100 - pct) // 100
+    return int(base_cents * (100 - pct) / 100 + 0.5)
