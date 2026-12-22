@@ -33,6 +33,14 @@ def gpath(pid):
     return '/polls/{}'.format(pid)
 
 
+def opath(pid):
+    return '/polls/{}/options'.format(pid)
+
+
+def ppath(pid):
+    return '/polls/{}/percentages'.format(pid)
+
+
 class ServiceCreateTests(unittest.TestCase):
     def test_first_id_is_1(self):
         '''create ilk anket icin 1 kimligini dondurur.'''
@@ -509,6 +517,213 @@ class ApiRouteTests(unittest.TestCase):
             self.assertIsInstance(status, int)
             self.assertEqual(set(out.keys()), {'error'})
             self.assertIsInstance(out['error'], str)
+
+
+class ServiceOptionTests(unittest.TestCase):
+    def test_options_insertion_order(self):
+        '''options anketin seceneklerini eklenme sirasiyla metin listesi olarak dondurur.'''
+        s, pid = setup_poll(('b', 'a'))
+        self.assertEqual(s.options(pid), ['b', 'a'])
+
+    def test_options_returns_copy(self):
+        '''options'in dondurdugu listeyi degistirmek anketi etkilemez.'''
+        s, pid = setup_poll()
+        lst = s.options(pid)
+        lst.append('zz')
+        self.assertEqual(s.options(pid), ['a', 'b'])
+
+    def test_add_option_appends_and_returns_list(self):
+        '''add_option seceneği sona ekler ve güncel secenek listesini dondurur.'''
+        s, pid = setup_poll()
+        self.assertEqual(s.add_option(pid, 'c'), ['a', 'b', 'c'])
+        self.assertEqual(s.options(pid), ['a', 'b', 'c'])
+
+    def test_add_option_unknown_poll_keyerror(self):
+        '''add_option olmayan anket icin KeyError verir.'''
+        with self.assertRaises(KeyError):
+            svc().add_option(999, 'c')
+
+    def test_add_option_empty_raises(self):
+        '''add_option bos secenek ('') icin ValueError verir.'''
+        s, pid = setup_poll()
+        with self.assertRaises(ValueError):
+            s.add_option(pid, '')
+
+    def test_add_option_non_string_raises(self):
+        '''add_option metin olmayan secenek icin ValueError verir.'''
+        s, pid = setup_poll()
+        with self.assertRaises(ValueError):
+            s.add_option(pid, 5)
+        with self.assertRaises(ValueError):
+            s.add_option(pid, None)
+
+    def test_add_option_whitespace_accepted(self):
+        '''add_option ' ' secenegini bos saymaz ve ekler.'''
+        s, pid = setup_poll()
+        self.assertEqual(s.add_option(pid, ' '), ['a', 'b', ' '])
+
+    def test_add_option_duplicate_raises(self):
+        '''add_option ankette zaten olan secenek (tam metin esit) icin ValueError verir.'''
+        s, pid = setup_poll()
+        with self.assertRaises(ValueError):
+            s.add_option(pid, 'a')
+        self.assertEqual(s.options(pid), ['a', 'b'])
+
+    def test_add_option_case_different_accepted(self):
+        '''add_option 'A' secenegini 'a' ile farkli sayar ve ekler.'''
+        s, pid = setup_poll()
+        self.assertEqual(s.add_option(pid, 'A'), ['a', 'b', 'A'])
+
+    def test_add_option_closed_raises_and_keeps_options(self):
+        '''kapali ankete add_option ValueError verir ve secenekler degismez.'''
+        s, pid = setup_poll()
+        s.close(pid)
+        with self.assertRaises(ValueError):
+            s.add_option(pid, 'c')
+        self.assertEqual(s.options(pid), ['a', 'b'])
+
+    def test_added_option_zero_in_results(self):
+        '''eklenen secenek sonuclarda 0 oyla gorunur.'''
+        s, pid = setup_poll()
+        s.add_option(pid, 'c')
+        self.assertEqual(s.results(pid), {'a': 0, 'b': 0, 'c': 0})
+
+    def test_added_option_can_be_voted(self):
+        '''eklenen secenege oy verilebilir ve sayisi 1 olur.'''
+        s, pid = setup_poll()
+        s.add_option(pid, 'c')
+        s.vote(pid, 'ann', 'c')
+        self.assertEqual(s.results(pid)['c'], 1)
+
+    def test_percentages_rounding(self):
+        '''percentages oy x 100 / toplam oy degerini round(..., 1) ile verir: 2 ve 1 oy icin 66.7 ve 33.3.'''
+        s, pid = setup_poll()
+        s.vote(pid, 'ann', 'a')
+        s.vote(pid, 'bob', 'a')
+        s.vote(pid, 'cid', 'b')
+        self.assertEqual(s.percentages(pid), {'a': 66.7, 'b': 33.3})
+
+    def test_percentages_rounding_one_sixth(self):
+        '''percentages 1 oy / 6 toplam icin 16.7, 5 oy / 6 toplam icin 83.3 verir.'''
+        s, pid = setup_poll()
+        s.vote(pid, 'x', 'a')
+        for i in range(5):
+            s.vote(pid, 'v' + str(i), 'b')
+        self.assertEqual(s.percentages(pid), {'a': 16.7, 'b': 83.3})
+
+    def test_percentages_zero_without_votes(self):
+        '''oy yokken percentages her secenek icin 0.0 verir.'''
+        s, pid = setup_poll()
+        self.assertEqual(s.percentages(pid), {'a': 0.0, 'b': 0.0})
+
+    def test_percentages_includes_new_option(self):
+        '''percentages eklenen secenegi 0.0 ile icerir.'''
+        s, pid = setup_poll()
+        s.add_option(pid, 'c')
+        s.vote(pid, 'ann', 'a')
+        self.assertEqual(s.percentages(pid), {'a': 100.0, 'b': 0.0, 'c': 0.0})
+
+    def test_percentages_unknown_poll_keyerror(self):
+        '''percentages olmayan anket icin KeyError verir.'''
+        with self.assertRaises(KeyError):
+            svc().percentages(999)
+
+
+class ApiOptionTests(unittest.TestCase):
+    def test_add_option_returns_201_options(self):
+        '''POST options gecerli secenekle (201, {'options': guncel liste}) doner.'''
+        s, pid = setup_poll()
+        self.assertEqual(handle(s, 'POST', opath(pid), {'option': 'c'}), (201, {'options': ['a', 'b', 'c']}))
+
+    def test_add_option_unknown_poll_404(self):
+        '''POST options olmayan anket icin 404 doner.'''
+        status, out = handle(svc(), 'POST', opath(99), {'option': 'c'})
+        self.assertEqual(status, 404)
+
+    def test_add_option_unknown_poll_before_bad_body(self):
+        '''anket yoksa govde gecersiz olsa bile 404 doner (once anket kontrolu).'''
+        status, out = handle(svc(), 'POST', opath(99), None)
+        self.assertEqual(status, 404)
+
+    def test_add_option_bad_body_400(self):
+        '''govde sozluk degilse, option yoksa, bos, metin degilse veya zaten varsa 400 doner.'''
+        s, pid = setup_poll()
+        bodies = [None, ['c'], {}, {'option': ''}, {'option': 5}, {'option': 'a'}]
+        for body in bodies:
+            status, out = handle(s, 'POST', opath(pid), body)
+            self.assertEqual(status, 400)
+        self.assertEqual(s.options(pid), ['a', 'b'])
+
+    def test_add_option_space_accepted_201(self):
+        '''option ' ' bos sayilmaz, 201 doner.'''
+        s, pid = setup_poll()
+        status, out = handle(s, 'POST', opath(pid), {'option': ' '})
+        self.assertEqual(status, 201)
+
+    def test_add_option_closed_409(self):
+        '''kapali ankete yeni secenek 409 doner.'''
+        s, pid = setup_poll()
+        s.close(pid)
+        status, out = handle(s, 'POST', opath(pid), {'option': 'c'})
+        self.assertEqual(status, 409)
+        self.assertEqual(s.options(pid), ['a', 'b'])
+
+    def test_add_option_duplicate_closed_400(self):
+        '''kapali ankette zaten var olan secenek icin 400 doner (400 kontrolu 409'dan once).'''
+        s, pid = setup_poll()
+        s.close(pid)
+        status, out = handle(s, 'POST', opath(pid), {'option': 'a'})
+        self.assertEqual(status, 400)
+
+    def test_add_option_error_body_form(self):
+        '''yeni yollarin hata govdesi {'error': metin} bicimindedir.'''
+        s, pid = setup_poll()
+        s.close(pid)
+        outputs = [
+            handle(s, 'POST', opath(99), {'option': 'c'}),
+            handle(s, 'POST', opath(pid), {'option': 'a'}),
+            handle(s, 'POST', opath(pid), {'option': 'c'}),
+            handle(s, 'GET', ppath(99)),
+        ]
+        for status, out in outputs:
+            self.assertIn(status, (400, 404, 409))
+            self.assertEqual(set(out.keys()), {'error'})
+            self.assertIsInstance(out['error'], str)
+
+    def test_added_option_votable_via_api(self):
+        '''API ile eklenen secenege POST votes ile oy verilebilir (201).'''
+        s, pid = setup_poll()
+        handle(s, 'POST', opath(pid), {'option': 'c'})
+        status, out = handle(s, 'POST', vpath(pid), vote_body('ann', 'c'))
+        self.assertEqual((status, out), (201, {'results': {'a': 0, 'b': 0, 'c': 1}}))
+
+    def test_percentages_returns_200(self):
+        '''GET percentages (200, {'percentages': {...}}) doner.'''
+        s, pid = setup_poll()
+        handle(s, 'POST', vpath(pid), vote_body('ann', 'a'))
+        self.assertEqual(handle(s, 'GET', ppath(pid)), (200, {'percentages': {'a': 100.0, 'b': 0.0}}))
+
+    def test_percentages_zero_votes_api(self):
+        '''oy yokken GET percentages tum secenekleri 0.0 gosterir.'''
+        s, pid = setup_poll()
+        self.assertEqual(handle(s, 'GET', ppath(pid)), (200, {'percentages': {'a': 0.0, 'b': 0.0}}))
+
+    def test_percentages_unknown_poll_404(self):
+        '''olmayan anket icin GET percentages 404 doner.'''
+        status, out = handle(svc(), 'GET', ppath(99))
+        self.assertEqual(status, 404)
+
+    def test_new_routes_wrong_method_404(self):
+        '''GET options ve POST percentages desteklenmez, 404 doner.'''
+        s, pid = setup_poll()
+        self.assertEqual(handle(s, 'GET', opath(pid))[0], 404)
+        self.assertEqual(handle(s, 'POST', ppath(pid), {})[0], 404)
+
+    def test_new_routes_non_numeric_id_404(self):
+        '''sayi olmayan <id> icin yeni yollar 404 doner.'''
+        s, pid = setup_poll()
+        self.assertEqual(handle(s, 'POST', '/polls/abc/options', {'option': 'c'})[0], 404)
+        self.assertEqual(handle(s, 'GET', '/polls/abc/percentages')[0], 404)
 
 
 if __name__ == '__main__':
