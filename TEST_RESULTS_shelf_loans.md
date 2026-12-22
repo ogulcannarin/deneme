@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_shelf_books.py`, the acceptance suite the task owner approved before any code was written (ts6a6f30c4107f).
+- Tests: `test_shelf_books.py`, the acceptance suite the task owner approved before any code was written (tsf16930268e42).
 - Run: docker sandbox, `python -m unittest -v test_shelf_books.py`.
-- Result: 33 passed, 0 failed.
+- Result: 37 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -42,5 +42,9 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_third_borrow_raises_valueerror | passed |
 | test_unknown_isbn_at_limit_keyerror | passed |
 | test_zero_copies_accepted | passed |
+| test_zero_copy_borrow_valueerror | passed |
+| test_zero_copy_failed_borrow_keeps_available_zero | passed |
+| test_zero_copy_failed_borrow_keeps_loan_limit | passed |
+| test_zero_copy_failed_borrow_not_in_loans | passed |
 
 Run them locally from this folder: `python -m unittest -v test_shelf_books.py`.
