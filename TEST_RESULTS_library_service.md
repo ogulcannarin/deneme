@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_library_api.py`, the acceptance suite the task owner approved before any code was written (ts99575021ec0b).
+- Tests: `test_library_api.py`, the acceptance suite the task owner approved before any code was written (ts59de531d3b9f).
 - Run: docker sandbox, `python -m unittest -v test_library_api.py`.
-- Result: 35 passed, 0 failed.
+- Result: 54 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -26,6 +26,25 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_member_cannot_hold_fourth_loan | passed |
 | test_member_limit_over_http | passed |
 | test_on_time_return_has_zero_fine | passed |
+| test_overdue_loan_due_on_as_of_not_included | passed |
+| test_overdue_loans_lists_active_loans_past_due | passed |
+| test_overdue_loans_rejects_non_date | passed |
+| test_overdue_loans_sorted_by_due_then_id | passed |
+| test_overdue_report_changes_nothing | passed |
+| test_overdue_report_days_and_fine | passed |
+| test_overdue_report_items_shape_and_order | passed |
+| test_overdue_report_missing_or_invalid_as_of_422 | passed |
+| test_overdue_report_on_due_date_is_empty | passed |
+| test_popular_books_counts_all_loans_including_returned | passed |
+| test_popular_books_default_limit_is_5 | passed |
+| test_popular_books_invalid_limit_value_error | passed |
+| test_popular_books_omits_unloaned_books | passed |
+| test_popular_books_route_default_limit_is_5 | passed |
+| test_popular_books_route_item_shape | passed |
+| test_popular_books_route_limit_below_one_422 | passed |
+| test_popular_books_route_limit_one_accepted | passed |
+| test_popular_books_route_non_number_422 | passed |
+| test_popular_books_sorted_and_limited | passed |
 | test_renew_adds_period_to_old_due_date | passed |
 | test_renew_after_due_date_conflicts | passed |
 | test_renew_before_loan_date_value_error | passed |

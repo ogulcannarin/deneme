@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from typing import Any, Iterator, List, Optional, Union
+from typing import Any, Iterator, List, Optional, Tuple, Union
 
 LOAN_PERIOD_DAYS = 14
 MAX_ACTIVE_LOANS = 3
@@ -335,8 +335,8 @@ class LibraryService:
             _book_row(conn, book_id)
             on_loan = int(
                 conn.execute(
-                    "SELECT COUNT(*) FROM loans WHERE book_id = ? AND status = 'active'",
-                    (book_id,),
+                    'SELECT COUNT(*) FROM loans WHERE book_id = ? AND status = ?',
+                    (book_id, STATUS_ACTIVE),
                 ).fetchone()[0]
             )
             if count < on_loan:
@@ -358,8 +358,8 @@ class LibraryService:
             _book_row(conn, book_id)
             on_loan = int(
                 conn.execute(
-                    "SELECT COUNT(*) FROM loans WHERE book_id = ? AND status = 'active'",
-                    (book_id,),
+                    'SELECT COUNT(*) FROM loans WHERE book_id = ? AND status = ?',
+                    (book_id, STATUS_ACTIVE),
                 ).fetchone()[0]
             )
             if on_loan > 0:
@@ -397,8 +397,8 @@ class LibraryService:
             book = _book_row(conn, book_id)
             active = int(
                 conn.execute(
-                    "SELECT COUNT(*) FROM loans WHERE member_id = ? AND status = 'active'",
-                    (member_id,),
+                    'SELECT COUNT(*) FROM loans WHERE member_id = ? AND status = ?',
+                    (member_id, STATUS_ACTIVE),
                 ).fetchone()[0]
             )
             if active >= MAX_ACTIVE_LOANS:
@@ -506,3 +506,34 @@ class LibraryService:
                 (member_id,),
             ).fetchall()
             return [_row_to_loan(row) for row in rows]
+
+    def overdue_loans(self, as_of: date) -> List[Loan]:
+        '''Return active loans whose due date is strictly before as_of.
+
+        Ordered by due date ascending, then loan id ascending. Read-only.
+        '''
+        day = _check_date(as_of, 'as_of')
+        with self._reader() as conn:
+            rows = conn.execute(
+                'SELECT * FROM loans WHERE status = ? AND due_date < ? ORDER BY due_date ASC, id ASC',
+                (STATUS_ACTIVE, day.isoformat()),
+            ).fetchall()
+            return [_row_to_loan(row) for row in rows]
+
+    def popular_books(self, limit: int = 5) -> List[Tuple[Book, int]]:
+        '''Return up to limit (book, loan count) pairs, most borrowed first.
+
+        Counts returned and active loans. Books never loaned are excluded.
+        Ties are ordered by book id ascending. Read-only.
+        '''
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError('limit must be a positive integer')
+        with self._reader() as conn:
+            rows = conn.execute(
+                'SELECT b.id, b.title, b.author, b.isbn, b.copies, b.available, '
+                'COUNT(l.id) AS loan_count FROM books AS b '
+                'JOIN loans AS l ON l.book_id = b.id '
+                'GROUP BY b.id ORDER BY loan_count DESC, b.id ASC LIMIT ?',
+                (limit,),
+            ).fetchall()
+            return [(_row_to_book(row), int(row['loan_count'])) for row in rows]
