@@ -13,7 +13,8 @@ def merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
         if start > end:
             raise ValueError("invalid interval: start " + str(start) + " is greater than end " + str(end))
 
-    ordered = sorted(intervals, key=lambda interval: interval[0])
+    intervals.sort(key=lambda interval: interval[0])
+    ordered = intervals
     result: list[tuple[int, int]] = []
     for start, end in ordered:
         if result and start <= result[-1][1]:
