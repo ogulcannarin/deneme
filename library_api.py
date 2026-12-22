@@ -6,6 +6,7 @@ and ValueError to 422. Swagger UI is served at /docs and OpenAPI at /openapi.jso
 '''
 
 import os
+import re
 from datetime import date
 from typing import List, Optional, Union
 
@@ -14,6 +15,10 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from library_service import Book, LibraryService, Loan, Member
+
+_ISO_DATE_PATTERN = '[0-9]{4}-[0-9]{2}-[0-9]{2}'
+_WHOLE_NUMBER_PATTERN = '-?[0-9]+'
+_DEFAULT_POPULAR_LIMIT = 5
 
 
 class BookIn(BaseModel):
@@ -83,6 +88,21 @@ class LoanOut(BaseModel):
     fine: Optional[float] = None
 
 
+class OverdueOut(BaseModel):
+    '''One overdue loan with the days late as of the report date and the fine so far.'''
+
+    loan: LoanOut
+    days_overdue: int
+    fine_so_far: float
+
+
+class PopularOut(BaseModel):
+    '''One popular book with its total loan count.'''
+
+    book: BookOut
+    loan_count: int
+
+
 def _book_out(book: Book) -> BookOut:
     '''Map a domain Book to its API representation.'''
     return BookOut(
@@ -113,6 +133,25 @@ def _loan_out(loan: Loan) -> LoanOut:
         days_overdue=loan.days_overdue,
         fine=float(loan.fine) if loan.fine is not None else None,
     )
+
+
+def _parse_as_of(raw: Optional[str]) -> date:
+    '''Parse the as_of query value strictly as YYYY-MM-DD or raise ValueError.'''
+    if raw is None or not re.fullmatch(_ISO_DATE_PATTERN, raw):
+        raise ValueError('as_of must be a date in YYYY-MM-DD format')
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ValueError('as_of must be a valid calendar date') from exc
+
+
+def _parse_limit(raw: Optional[str]) -> int:
+    '''Parse the limit query value as a whole number; absent means the default.'''
+    if raw is None:
+        return _DEFAULT_POPULAR_LIMIT
+    if not re.fullmatch(_WHOLE_NUMBER_PATTERN, raw):
+        raise ValueError('limit must be a whole number')
+    return int(raw)
 
 
 def _error_message(exc: Exception) -> str:
@@ -178,6 +217,15 @@ def create_app(db_path: Union[str, os.PathLike]) -> FastAPI:
         books = service.list_books() if q is None else service.search_books(q)
         return [_book_out(book) for book in books]
 
+    @app.get('/books/popular', response_model=List[PopularOut])
+    def popular_report(limit: Optional[str] = None) -> List[PopularOut]:
+        '''Return the most borrowed books, most loans first. limit defaults to 5.'''
+        count = _parse_limit(limit)
+        return [
+            PopularOut(book=_book_out(book), loan_count=loan_count)
+            for book, loan_count in service.popular_books(count)
+        ]
+
     @app.get('/books/{book_id}', response_model=BookOut)
     def get_book(book_id: int) -> BookOut:
         '''Return one book.'''
@@ -220,6 +268,26 @@ def create_app(db_path: Union[str, os.PathLike]) -> FastAPI:
     def member_loans(member_id: int) -> List[LoanOut]:
         '''Return the full loan history of a member.'''
         return [_loan_out(loan) for loan in service.loans_for_member(member_id)]
+
+    @app.get('/loans/overdue', response_model=List[OverdueOut])
+    def overdue_report(as_of: Optional[str] = None) -> List[OverdueOut]:
+        '''Return loans overdue as of the given YYYY-MM-DD date. Changes nothing.
+
+        fine_so_far is days_overdue multiplied by the daily fine, not rounded.
+        '''
+        day = _parse_as_of(as_of)
+        rate = service.fine_per_day
+        report: List[OverdueOut] = []
+        for loan in service.overdue_loans(day):
+            days = (day - loan.due_date).days
+            report.append(
+                OverdueOut(
+                    loan=_loan_out(loan),
+                    days_overdue=days,
+                    fine_so_far=float(days * rate),
+                )
+            )
+        return report
 
     @app.post('/loans', status_code=201, response_model=LoanOut)
     def borrow(payload: LoanIn) -> LoanOut:

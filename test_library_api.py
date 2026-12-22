@@ -4,7 +4,7 @@ import uuid
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
-from library_service import LibraryService
+from library_service import LibraryService, Loan
 from library_api import create_app
 
 DAY0 = datetime.date(2024, 1, 1)
@@ -409,6 +409,238 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(c.post(path, json={'renew_date': '2023-12-31'}).status_code, 422)
         c.post('/loans/%d/return' % loan['id'], json={'return_date': '2024-01-01'})
         self.assertEqual(c.post(path, json={'renew_date': '2024-01-05'}).status_code, 409)
+
+
+class ReportServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.s = LibraryService(':memory:')
+
+    def test_overdue_loans_lists_active_loans_past_due(self):
+        'overdue_loans(as_of): iade edilmemiş ve due_date as_of tarihinden önce olan ödünçleri Loan listesi olarak döner; iade edilmiş ödünç listede yer almaz.'
+        b1 = self.s.add_book('A', 'X', 'I1', 1)
+        b2 = self.s.add_book('B', 'X', 'I2', 1)
+        m = self.s.register_member('Ali')
+        l1 = self.s.borrow(m.id, b1.id, DAY0)
+        l2 = self.s.borrow(m.id, b2.id, DAY0)
+        self.s.return_loan(l2.id, DAY0)
+        result = self.s.overdue_loans(datetime.date(2024, 1, 16))
+        self.assertEqual([l.id for l in result], [l1.id])
+        self.assertIsInstance(result[0], Loan)
+
+    def test_overdue_loan_due_on_as_of_not_included(self):
+        'Vade günü as_of ile aynı olan aktif ödünç overdue_loans listesinde yer almaz; as_of bir gün sonra ise yer alır.'
+        b = self.s.add_book('A', 'X', 'I1', 1)
+        m = self.s.register_member('Ali')
+        loan = self.s.borrow(m.id, b.id, DAY0)
+        self.assertEqual(self.s.overdue_loans(DAY14), [])
+        self.assertEqual([x.id for x in self.s.overdue_loans(datetime.date(2024, 1, 16))], [loan.id])
+
+    def test_overdue_loans_sorted_by_due_then_id(self):
+        'overdue_loans(as_of) returns a list (sequence) of Loan objects ordered by due_date ascending, then loan id ascending; ValueError for non-date as_of.'
+        b1 = self.s.add_book('A', 'X', 'I1', 1)
+        b2 = self.s.add_book('B', 'X', 'I2', 1)
+        b3 = self.s.add_book('C', 'X', 'I3', 1)
+        m1 = self.s.register_member('Ali')
+        m2 = self.s.register_member('Veli')
+        m3 = self.s.register_member('Ayse')
+        late = self.s.borrow(m1.id, b1.id, datetime.date(2024, 1, 5))
+        e1 = self.s.borrow(m2.id, b2.id, DAY0)
+        e2 = self.s.borrow(m3.id, b3.id, DAY0)
+        result = self.s.overdue_loans(datetime.date(2024, 2, 1))
+        self.assertEqual([l.id for l in result], [e1.id, e2.id, late.id])
+
+    def test_overdue_loans_rejects_non_date(self):
+        'overdue_loans as_of tarih değilse (metin veya None) ValueError verir.'
+        for bad in ['2024-01-20', None]:
+            with self.assertRaises(ValueError):
+                self.s.overdue_loans(bad)
+
+    def test_popular_books_counts_all_loans_including_returned(self):
+        'popular_books() returns a list of (Book, int) tuples counting returned and active loans, ordered by count descending then book id ascending.'
+        x = self.s.add_book('X', 'A', 'I1', 1)
+        y = self.s.add_book('Y', 'A', 'I2', 1)
+        m1 = self.s.register_member('Ali')
+        m2 = self.s.register_member('Veli')
+        l1 = self.s.borrow(m1.id, x.id, DAY0)
+        self.s.return_loan(l1.id, DAY0)
+        self.s.borrow(m2.id, x.id, DAY0)
+        self.s.borrow(m1.id, y.id, DAY0)
+        result = self.s.popular_books()
+        self.assertEqual([(b.title, n) for b, n in result], [('X', 2), ('Y', 1)])
+
+    def test_popular_books_sorted_and_limited(self):
+        'popular_books(limit=5) returns a list of (Book, int) tuples sorted by count descending then book id ascending, truncated to limit; limit must be a positive int else ValueError.'
+        x = self.s.add_book('X', 'A', 'I1', 2)
+        y = self.s.add_book('Y', 'A', 'I2', 2)
+        z = self.s.add_book('Z', 'A', 'I3', 2)
+        ms = [self.s.register_member('M%d' % i) for i in range(5)]
+        self.s.borrow(ms[0].id, y.id, DAY0)
+        self.s.borrow(ms[1].id, y.id, DAY0)
+        self.s.borrow(ms[2].id, z.id, DAY0)
+        self.s.borrow(ms[3].id, z.id, DAY0)
+        self.s.borrow(ms[4].id, x.id, DAY0)
+        full = self.s.popular_books()
+        self.assertEqual([(b.title, n) for b, n in full], [('Y', 2), ('Z', 2), ('X', 1)])
+        two = self.s.popular_books(2)
+        self.assertEqual([(b.title, n) for b, n in two], [('Y', 2), ('Z', 2)])
+        one = self.s.popular_books(1)
+        self.assertEqual([(b.title, n) for b, n in one], [('Y', 2)])
+
+    def test_popular_books_omits_unloaned_books(self):
+        'Hiç ödünç verilmemiş kitap popular_books listesinde yer almaz; tek ödünçlü kitap [(kitap, 1)] olarak döner.'
+        b1 = self.s.add_book('A', 'X', 'I1', 1)
+        self.s.add_book('B', 'X', 'I2', 1)
+        m = self.s.register_member('Ali')
+        self.s.borrow(m.id, b1.id, DAY0)
+        result = self.s.popular_books()
+        self.assertEqual([(b.id, n) for b, n in result], [(b1.id, 1)])
+
+    def test_popular_books_invalid_limit_value_error(self):
+        'popular_books limit 0, -1 veya metin "2" ise ValueError verir.'
+        for bad in [0, -1, '2']:
+            with self.assertRaises(ValueError):
+                self.s.popular_books(bad)
+
+    def test_popular_books_default_limit_is_5(self):
+        'popular_books() limit verilmezse en fazla 5 çift döner; 6 ödünçlü kitaptan 5 tane gelir.'
+        ms = []
+        for i in range(6):
+            b = self.s.add_book('B%d' % i, 'X', 'I%d' % i, 1)
+            m = self.s.register_member('M%d' % i)
+            self.s.borrow(m.id, b.id, DAY0)
+        self.assertEqual(len(self.s.popular_books()), 5)
+
+
+class ReportApiTests(unittest.TestCase):
+    def setUp(self):
+        self.c = TestClient(create_app(new_path()))
+
+    def add_book(self, isbn='I1', copies=1):
+        r = self.c.post('/books', json={'title': 'Dune', 'author': 'Frank Herbert', 'isbn': isbn, 'copies': copies})
+        return r.json()['id']
+
+    def add_member(self, name='Ali'):
+        return self.c.post('/members', json={'name': name}).json()['id']
+
+    def borrow(self, mid, bid, loan_date='2024-01-01'):
+        r = self.c.post('/loans', json={'member_id': mid, 'book_id': bid, 'loan_date': loan_date})
+        self.assertEqual(r.status_code, 201)
+        return r.json()
+
+    def test_overdue_report_days_and_fine(self):
+        'GET /loans/overdue?as_of=2024-01-18 tek gecikmiş ödünç için days_overdue 3 ve fine_so_far 3.0 döner; as_of 2024-01-16 için days_overdue 1 ve fine_so_far 1.0.'
+        bid = self.add_book()
+        mid = self.add_member()
+        loan = self.borrow(mid, bid)
+        r = self.c.get('/loans/overdue', params={'as_of': '2024-01-18'})
+        self.assertEqual(r.status_code, 200)
+        items = r.json()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['loan']['id'], loan['id'])
+        self.assertEqual(items[0]['days_overdue'], 3)
+        self.assertNotIsInstance(items[0]['fine_so_far'], str)
+        self.assertEqual(float(items[0]['fine_so_far']), 3.0)
+        r2 = self.c.get('/loans/overdue', params={'as_of': '2024-01-16'})
+        self.assertEqual(r2.json()[0]['days_overdue'], 1)
+        self.assertEqual(float(r2.json()[0]['fine_so_far']), 1.0)
+
+    def test_overdue_report_on_due_date_is_empty(self):
+        'as_of vade günü 2024-01-15 iken gecikmiş ödünç yoksa GET /loans/overdue 200 ve boş liste döner.'
+        bid = self.add_book()
+        mid = self.add_member()
+        self.borrow(mid, bid)
+        r = self.c.get('/loans/overdue', params={'as_of': '2024-01-15'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), [])
+
+    def test_overdue_report_items_shape_and_order(self):
+        'GET /loans/overdue her öğede loan, days_overdue, fine_so_far alanlarını taşır; sıra due_date artan, eşitlikte id artan.'
+        b1 = self.add_book('I1')
+        b2 = self.add_book('I2')
+        m1 = self.add_member('Ali')
+        m2 = self.add_member('Veli')
+        loan1 = self.borrow(m1, b1, '2024-01-05')
+        loan2 = self.borrow(m2, b2, '2024-01-01')
+        r = self.c.get('/loans/overdue', params={'as_of': '2024-01-25'})
+        self.assertEqual(r.status_code, 200)
+        items = r.json()
+        self.assertEqual([i['loan']['id'] for i in items], [loan2['id'], loan1['id']])
+        for item in items:
+            self.assertEqual(set(item.keys()), {'loan', 'days_overdue', 'fine_so_far'})
+            self.assertEqual(item['loan']['status'], 'active')
+            self.assertIn('due_date', item['loan'])
+        self.assertEqual(items[0]['days_overdue'], 10)
+        self.assertEqual(items[1]['days_overdue'], 6)
+
+    def test_overdue_report_changes_nothing(self):
+        "Repeated GET /loans/overdue?as_of=2024-01-20 returns identical JSON list; afterwards loan status stays 'active', book 'available' is 0, and member JSON has key 'name' equal to 'Ali'."
+        bid = self.add_book()
+        mid = self.add_member('Ali')
+        loan = self.borrow(mid, bid)
+        first = self.c.get('/loans/overdue', params={'as_of': '2024-01-20'})
+        self.assertEqual(len(first.json()), 1)
+        again = self.c.get('/loans/overdue', params={'as_of': '2024-01-20'})
+        self.assertEqual(again.json(), first.json())
+        loans = self.c.get('/members/%d/loans' % mid).json()
+        self.assertEqual(len(loans), 1)
+        self.assertEqual(loans[0]['id'], loan['id'])
+        self.assertEqual(loans[0]['status'], 'active')
+        self.assertEqual(self.c.get('/books/%d' % bid).json()['available'], 0)
+        self.assertEqual(self.c.get('/members/%d' % mid).json()['name'], 'Ali')
+
+    def test_overdue_report_missing_or_invalid_as_of_422(self):
+        'GET /loans/overdue as_of yoksa, metin abc ise veya 2024-13-01 ise 422 döner.'
+        self.assertEqual(self.c.get('/loans/overdue').status_code, 422)
+        self.assertEqual(self.c.get('/loans/overdue', params={'as_of': 'abc'}).status_code, 422)
+        self.assertEqual(self.c.get('/loans/overdue', params={'as_of': '2024-13-01'}).status_code, 422)
+
+    def test_popular_books_route_default_limit_is_5(self):
+        'GET /books/popular limit verilmezse en fazla 5 öğe döner; 6 ödünçlü kitaptan 5 gelir.'
+        for i in range(6):
+            bid = self.add_book('I%d' % i)
+            mid = self.add_member('M%d' % i)
+            self.borrow(mid, bid)
+        r = self.c.get('/books/popular')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()), 5)
+
+    def test_popular_books_route_item_shape(self):
+        "GET /books/popular?limit=3 returns a JSON list of items with exactly keys 'book' and 'loan_count'; book has exactly keys id, title, author, isbn, copies, available; sorted by loan_count descending."
+        x = self.add_book('I1', copies=2)
+        y = self.add_book('I2', copies=2)
+        m1 = self.add_member('Ali')
+        m2 = self.add_member('Veli')
+        self.borrow(m1, x)
+        self.borrow(m2, x)
+        self.borrow(m1, y)
+        r = self.c.get('/books/popular', params={'limit': 3})
+        self.assertEqual(r.status_code, 200)
+        items = r.json()
+        self.assertEqual(len(items), 2)
+        self.assertEqual(set(items[0].keys()), {'book', 'loan_count'})
+        self.assertEqual(set(items[0]['book'].keys()), {'id', 'title', 'author', 'isbn', 'copies', 'available'})
+        self.assertEqual(items[0]['book']['id'], x)
+        self.assertEqual(items[0]['loan_count'], 2)
+        self.assertEqual(items[1]['loan_count'], 1)
+
+    def test_popular_books_route_limit_one_accepted(self):
+        'GET /books/popular?limit=1 200 döner ve tek öğe içerir.'
+        bid = self.add_book()
+        mid = self.add_member()
+        self.borrow(mid, bid)
+        r = self.c.get('/books/popular', params={'limit': 1})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()), 1)
+
+    def test_popular_books_route_limit_below_one_422(self):
+        'GET /books/popular?limit=0 ve limit=-1 422 döner.'
+        self.assertEqual(self.c.get('/books/popular', params={'limit': 0}).status_code, 422)
+        self.assertEqual(self.c.get('/books/popular', params={'limit': -1}).status_code, 422)
+
+    def test_popular_books_route_non_number_422(self):
+        'GET /books/popular?limit=abc ve limit=2.5 (tam sayı değil) 422 döner.'
+        self.assertEqual(self.c.get('/books/popular', params={'limit': 'abc'}).status_code, 422)
+        self.assertEqual(self.c.get('/books/popular', params={'limit': 2.5}).status_code, 422)
 
 
 if __name__ == '__main__':
