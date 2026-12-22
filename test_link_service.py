@@ -298,5 +298,219 @@ class ApiRouteTests(unittest.TestCase):
                 self.assertTrue(len(resp["error"]) > 0)
 
 
+class UpdateUrlTests(unittest.TestCase):
+    def test_update_url_changes_target(self):
+        """update_url mevcut kodun adresini değiştirir, None döndürür; resolve yeni adresi verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertIsNone(s.update_url('abc', URL2))
+        self.assertEqual(s.resolve('abc'), URL2)
+
+    def test_update_url_keeps_hits(self):
+        """update_url tıklanma sayısını değiştirmez: önce 2 tıklanma varsa güncellemeden sonra hits 2 kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.resolve('abc')
+        s.resolve('abc')
+        s.update_url('abc', URL2)
+        self.assertEqual(s.hits('abc'), 2)
+
+    def test_update_url_unknown_keyerror(self):
+        """Olmayan kod için update_url KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.update_url('nope', URL2)
+
+    def test_update_url_invalid_keeps_old(self):
+        """http:// veya https:// ile başlamayan adres ValueError verir ve eski adres aynen kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        for bad in ['example.com', 'ftp://x.y', '']:
+            with self.subTest(url=bad):
+                with self.assertRaises(ValueError):
+                    s.update_url('abc', bad)
+        self.assertEqual(s.resolve('abc'), URL)
+
+    def test_update_url_unknown_code_checked_first(self):
+        "LinkService.update_url('nope', 'example.com') on a store without that code raises KeyError (the missing code is checked before the invalid address, which would otherwise raise ValueError)."
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.update_url('nope', 'example.com')
+
+
+class ResetHitsTests(unittest.TestCase):
+    def test_reset_hits_returns_previous_and_zeroes(self):
+        """reset_hits önceki tıklanma sayısını döndürür ve sayıyı 0 yapar."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.resolve('abc')
+        s.resolve('abc')
+        s.resolve('abc')
+        self.assertEqual(s.reset_hits('abc'), 3)
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_reset_hits_zero_count_returns_zero(self):
+        """Hiç tıklanmamış kod için reset_hits 0 döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(s.reset_hits('abc'), 0)
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_reset_hits_unknown_keyerror(self):
+        """Olmayan kod için reset_hits KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.reset_hits('nope')
+
+    def test_reset_hits_leaves_other_codes(self):
+        """reset_hits yalnız verilen kodu etkiler; diğer kodların sayısı aynı kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.shorten(URL2, 'def')
+        s.resolve('def')
+        s.resolve('def')
+        s.resolve('abc')
+        s.reset_hits('abc')
+        self.assertEqual(s.hits('def'), 2)
+
+
+class TopTests(unittest.TestCase):
+    def _build(self, counts):
+        s = LinkService()
+        for code, count in counts.items():
+            s.shorten(URL, code)
+            for _ in range(count):
+                s.resolve(code)
+        return s
+
+    def test_top_orders_by_hits_then_code(self):
+        """top çoktan aza sıralar; eşit tıklanmada kod alfabetik sıralanır."""
+        s = self._build({'bbb': 2, 'aaa': 2, 'ccc': 5, 'ddd': 0})
+        self.assertEqual(s.top(3), [('ccc', 5), ('aaa', 2), ('bbb', 2)])
+
+    def test_top_limits_to_n(self):
+        """top(1) en çok tıklanan tek kodu [(kod, tıklanma)] olarak döndürür."""
+        s = self._build({'bbb': 2, 'aaa': 2, 'ccc': 5, 'ddd': 0})
+        self.assertEqual(s.top(1), [('ccc', 5)])
+
+    def test_top_returns_all_when_fewer_than_n(self):
+        """Kod sayısı n'den azsa top hepsini verir; sıfır tıklanmalı kodlar dahildir."""
+        s = self._build({'aaa': 1, 'bbb': 0})
+        self.assertEqual(s.top(5), [('aaa', 1), ('bbb', 0)])
+
+    def test_top_n_equal_to_count(self):
+        """n tam kod sayısına eşitse top hepsini verir."""
+        s = self._build({'aaa': 1, 'bbb': 0})
+        self.assertEqual(s.top(2), [('aaa', 1), ('bbb', 0)])
+
+    def test_top_empty_service(self):
+        """Hiç kod yokken top boş liste döndürür."""
+        s = LinkService()
+        self.assertEqual(s.top(3), [])
+
+    def test_top_rejects_non_positive_or_string(self):
+        """n pozitif tam sayı değilse (0, negatif, metin) top ValueError verir."""
+        s = self._build({'aaa': 1})
+        for bad in [0, -1, '3']:
+            with self.subTest(n=bad):
+                with self.assertRaises(ValueError):
+                    s.top(bad)
+
+
+class ApiPatchTests(unittest.TestCase):
+    def test_patch_updates_link(self):
+        """PATCH /links/<kod> geçerli gövdeyle 200 ve {'code': kod, 'url': yeni adres} döndürür; adres değişir."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'PATCH', '/links/abc', {'url': URL2}), (200, {'code': 'abc', 'url': URL2}))
+        self.assertEqual(s.get_url('abc'), URL2)
+
+    def test_patch_keeps_hits(self):
+        """PATCH tıklanma sayısını değiştirmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'PATCH', '/links/abc', {'url': URL2})
+        status, body = handle(s, 'GET', '/links/abc/stats')
+        self.assertEqual(body['hits'], 1)
+
+    def test_patch_unknown_404_before_body(self):
+        """Olmayan kod PATCH 404 verir; gövde kontrol edilmeden önce denetlenir (gövde yok ya da geçersiz olsa da)."""
+        s = LinkService()
+        status, body = handle(s, 'PATCH', '/links/nope', None)
+        self.assertEqual(status, 404)
+        status, body = handle(s, 'PATCH', '/links/nope', {'url': 'example.com'})
+        self.assertEqual(status, 404)
+        self.assertIn('error', body)
+
+    def test_patch_non_object_body_400(self):
+        """Gövde sözlük değilse PATCH 400 ve {'error': metin} döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        for body in [None, [URL2]]:
+            with self.subTest(body=body):
+                status, resp = handle(s, 'PATCH', '/links/abc', body)
+                self.assertEqual(status, 400)
+                self.assertEqual(set(resp.keys()), {'error'})
+                self.assertTrue(len(resp['error']) > 0)
+
+    def test_patch_missing_url_400(self):
+        """url alanı yoksa PATCH 400 döndürür ve adres değişmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        status, resp = handle(s, 'PATCH', '/links/abc', {'link': URL2})
+        self.assertEqual(status, 400)
+        self.assertEqual(s.get_url('abc'), URL)
+
+    def test_patch_invalid_url_400(self):
+        """http:// veya https:// olmayan ya da metin olmayan url ile PATCH 400 döndürür; adres değişmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        for bad in ['example.com', 5]:
+            with self.subTest(url=bad):
+                status, resp = handle(s, 'PATCH', '/links/abc', {'url': bad})
+                self.assertEqual(status, 400)
+                self.assertEqual(set(resp.keys()), {'error'})
+                self.assertTrue(len(resp['error']) > 0)
+        self.assertEqual(s.get_url('abc'), URL)
+
+
+class ApiResetTests(unittest.TestCase):
+    def test_reset_returns_previous(self):
+        """POST /links/<kod>/reset 200 ve {'code': kod, 'hits': 0, 'previous': önceki sayı} döndürür ve sayıyı sıfırlar."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'GET', '/links/abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/reset'), (200, {'code': 'abc', 'hits': 0, 'previous': 3}))
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_reset_zero_previous(self):
+        """Tıklanmamış kodda reset previous 0 döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/reset'), (200, {'code': 'abc', 'hits': 0, 'previous': 0}))
+
+    def test_reset_unknown_404(self):
+        """Olmayan kod için POST /links/<kod>/reset 404 ve boş olmayan 'error' metni döndürür."""
+        s = LinkService()
+        status, resp = handle(s, 'POST', '/links/nope/reset')
+        self.assertEqual(status, 404)
+        self.assertEqual(set(resp.keys()), {'error'})
+        self.assertTrue(len(resp['error']) > 0)
+
+    def test_reset_other_methods_404(self):
+        """Reset yolunda POST dışındaki yöntemler 404 döndürür ve tıklanma sayısını değiştirmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        handle(s, 'GET', '/links/abc')
+        for method in ['GET', 'DELETE', 'PATCH']:
+            with self.subTest(method=method):
+                status, resp = handle(s, method, '/links/abc/reset')
+                self.assertEqual(status, 404)
+        self.assertEqual(s.hits('abc'), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

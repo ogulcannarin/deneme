@@ -20,6 +20,33 @@ def _create(service: "LinkService", body: Optional[dict[str, Any]]) -> tuple[int
     return 201, {"code": code}
 
 
+def _update(service: "LinkService", code: str, body: Optional[dict[str, Any]]) -> tuple[int, dict[str, Any]]:
+    try:
+        service.get_url(code)
+    except KeyError:
+        return _error(404, "link not found")
+    if not isinstance(body, dict):
+        return _error(400, "request body must be a JSON object")
+    if "url" not in body:
+        return _error(400, "url is required")
+    url = body["url"]
+    try:
+        service.update_url(code, url)
+    except KeyError:
+        return _error(404, "link not found")
+    except ValueError as exc:
+        return _error(400, str(exc) or "invalid data")
+    return 200, {"code": code, "url": url}
+
+
+def _reset(service: "LinkService", code: str) -> tuple[int, dict[str, Any]]:
+    try:
+        previous = service.reset_hits(code)
+    except KeyError:
+        return _error(404, "link not found")
+    return 200, {"code": code, "hits": 0, "previous": previous}
+
+
 def handle(
     service: "LinkService",
     method: str,
@@ -51,6 +78,8 @@ def handle(
             except KeyError:
                 return _error(404, "link not found")
             return 200, {"deleted": code}
+        if method == "PATCH":
+            return _update(service, code, body)
         return _error(404, "route not found")
 
     if len(segments) == 4 and segments[2] != "" and segments[3] == "stats":
@@ -62,6 +91,11 @@ def handle(
             except KeyError:
                 return _error(404, "link not found")
             return 200, {"code": code, "url": url, "hits": hit_count}
+        return _error(404, "route not found")
+
+    if len(segments) == 4 and segments[2] != "" and segments[3] == "reset":
+        if method == "POST":
+            return _reset(service, segments[2])
         return _error(404, "route not found")
 
     return _error(404, "route not found")

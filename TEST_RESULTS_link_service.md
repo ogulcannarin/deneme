@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_link_service.py`, the acceptance suite the task owner approved before any code was written (ts1fdae91a7cb8).
+- Tests: `test_link_service.py`, the acceptance suite the task owner approved before any code was written (ts78337e1adfd5).
 - Run: docker sandbox, `python -m unittest -v test_link_service.py`.
-- Result: 37 passed, 0 failed.
+- Result: 63 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -18,7 +18,7 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_code_length_3_accepted | passed |
 | test_code_symbol_or_space_rejected | passed |
 | test_code_uppercase_rejected | passed |
-| test_delete_204 | passed |
+| test_delete_200_returns_deleted_code | passed |
 | test_delete_removes_code | passed |
 | test_delete_unknown_404 | passed |
 | test_delete_unknown_keyerror | passed |
@@ -31,6 +31,12 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_http_url_accepted | passed |
 | test_https_url_accepted | passed |
 | test_method_case_sensitive_404 | passed |
+| test_patch_invalid_url_400 | passed |
+| test_patch_keeps_hits | passed |
+| test_patch_missing_url_400 | passed |
+| test_patch_non_object_body_400 | passed |
+| test_patch_unknown_404_before_body | passed |
+| test_patch_updates_link | passed |
 | test_post_duplicate_code_400 | passed |
 | test_post_invalid_code_400 | passed |
 | test_post_invalid_url_400 | passed |
@@ -38,13 +44,33 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_post_no_body_400 | passed |
 | test_post_valid_returns_201 | passed |
 | test_post_with_code_returns_201_and_code | passed |
+| test_reset_hits_leaves_other_codes | passed |
+| test_reset_hits_returns_previous_and_zeroes | passed |
+| test_reset_hits_unknown_keyerror | passed |
+| test_reset_hits_zero_count_returns_zero | passed |
+| test_reset_other_methods_404 | passed |
+| test_reset_returns_previous | passed |
+| test_reset_unknown_404 | passed |
+| test_reset_zero_previous | passed |
 | test_resolve_returns_url_and_counts | passed |
 | test_resolve_unknown_keyerror | passed |
 | test_shorten_returns_stored_code | passed |
+| test_stats_body_has_exact_keys | passed |
 | test_stats_does_not_count_hit | passed |
 | test_stats_returns_url_and_hits | passed |
 | test_stats_unknown_404 | passed |
+| test_top_empty_service | passed |
+| test_top_limits_to_n | passed |
+| test_top_n_equal_to_count | passed |
+| test_top_orders_by_hits_then_code | passed |
+| test_top_rejects_non_positive_or_string | passed |
+| test_top_returns_all_when_fewer_than_n | passed |
 | test_unknown_route_404 | passed |
+| test_update_url_changes_target | passed |
+| test_update_url_invalid_keeps_old | passed |
+| test_update_url_keeps_hits | passed |
+| test_update_url_unknown_code_checked_first | passed |
+| test_update_url_unknown_keyerror | passed |
 | test_url_without_scheme_rejected | passed |
 
 Run them locally from this folder: `python -m unittest -v test_link_service.py`.
