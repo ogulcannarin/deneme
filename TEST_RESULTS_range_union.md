@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_range_union.py`, the acceptance suite the task owner approved before any code was written (tsabc3b4a9d0ad).
+- Tests: `test_range_union.py`, the acceptance suite the task owner approved before any code was written (ts93f9c479a40b).
 - Run: docker sandbox, `python -m unittest -v test_range_union.py`.
-- Result: 25 passed, 0 failed.
+- Result: 32 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -16,7 +16,12 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_derece_aralik_birlesir | passed |
 | test_derece_aralik_gecerli | passed |
 | test_gecersiz_aralik_herhangi_yerde_hata | passed |
+| test_gecersiz_girdide_merge_listeyi_degistirmez | passed |
+| test_gecersiz_girdide_total_length_listeyi_degistirmez | passed |
 | test_ic_ice_aralik_birlesir | passed |
+| test_merge_girdi_icerigi_ve_sirasi_korunur | passed |
+| test_merge_girdiyi_degistirmez | passed |
+| test_merge_tekrar_cagri_ayni_sonuc | passed |
 | test_ortusen_araliklar_birlesir | passed |
 | test_rastgele_sira_dogru_sonuc | passed |
 | test_sonuc_baslangica_gore_artan | passed |
@@ -32,6 +37,8 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_toplam_ortusen_bir_kez_sayilir | passed |
 | test_toplam_tek_aralik_uzunlugu | passed |
 | test_toplam_uc_uca_bir_kez_sayilir | passed |
+| test_total_length_girdiyi_degistirmez | passed |
+| test_total_length_karisik_girdi_sirasi_korunur | passed |
 | test_uc_uca_araliklar_birlesir | passed |
 | test_uc_uca_zincir_birlesir | passed |
 
