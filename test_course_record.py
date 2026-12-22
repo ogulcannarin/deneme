@@ -462,3 +462,231 @@ class CourseServiceTests(unittest.TestCase):
         self.svc.enroll('MAT101', 'Ali')
         self.svc.transfer('Ali', 'MAT101', 'ABC123')
         self.assertEqual(self.repo.students('AAA001'), ['Mert'])
+
+
+class CourseWaitlistTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = CourseRepo()
+        self.svc = CourseService(self.repo)
+        self.svc.open_course('MAT101', 'Calculus', 30)
+        self.svc.open_course('ABC123', 'Algebra', 1)
+        self.svc.enroll('ABC123', 'Ali')
+
+    def _open_fillers(self):
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.open_course(code, 'Course', 30)
+
+    def test_join_waitlist_returns_position_from_one(self):
+        'join_waitlist ogrenciyi listenin sonuna ekler ve 1 tabanli sirasini dondurur (1, 2).'
+        first = self.svc.join_waitlist('ABC123', 'Zeynep')
+        second = self.svc.join_waitlist('ABC123', 'Mert')
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 2)
+
+    def test_join_waitlist_allowed_with_two_courses(self):
+        'Iki dersi olan ogrenci bekleme listesine katilabilir; sira 1 olur.'
+        self.svc.open_course('AAA001', 'Course', 30)
+        self.svc.open_course('AAA002', 'Course', 30)
+        self.svc.enroll('AAA001', 'Zeynep')
+        self.svc.enroll('AAA002', 'Zeynep')
+        self.assertEqual(self.svc.join_waitlist('ABC123', 'Zeynep'), 1)
+
+    def test_join_waitlist_unknown_course_keyerror(self):
+        'Olmayan ders kodu icin join_waitlist KeyError verir.'
+        with self.assertRaises(KeyError):
+            self.svc.join_waitlist('XXX000', 'Zeynep')
+
+    def test_join_waitlist_empty_name_valueerror(self):
+        'Bos ogrenci adi ile join_waitlist ValueError verir ve liste bos kalir.'
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('ABC123', '')
+        self.assertEqual(self.svc.waitlist('ABC123'), [])
+
+    def test_join_waitlist_enrolled_student_valueerror(self):
+        'Derse zaten kayitli ogrenci join_waitlist ile ValueError alir ve liste bos kalir.'
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('ABC123', 'Ali')
+        self.assertEqual(self.svc.waitlist('ABC123'), [])
+
+    def test_join_waitlist_twice_valueerror(self):
+        'Listede zaten olan ogrenci ikinci kez katilamaz; ValueError verilir ve liste degismez.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep'])
+
+    def test_join_waitlist_free_seat_valueerror(self):
+        'Bos yeri olan derse join_waitlist ValueError verir ve bekleme listesi bos kalir.'
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('MAT101', 'Zeynep')
+        self.assertEqual(self.svc.waitlist('MAT101'), [])
+
+    def test_join_waitlist_one_free_seat_valueerror(self):
+        'Kontenjanin bir yeri bile bossa join_waitlist ValueError verir.'
+        self.svc.open_course('DEF456', 'Design', 2)
+        self.svc.enroll('DEF456', 'Ali')
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('DEF456', 'Zeynep')
+        self.assertEqual(self.svc.waitlist('DEF456'), [])
+
+    def test_join_waitlist_refused_at_three_courses(self):
+        'Uc dersi olan ogrenci dolu dersin listesine katilamaz (ValueError) ve liste bos kalir.'
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        with self.assertRaises(ValueError):
+            self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.assertEqual(self.svc.waitlist('ABC123'), [])
+
+    def test_join_waitlist_does_not_enroll(self):
+        'join_waitlist ogrenciyi derse kaydetmez; ogrenci listesi degismez.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.assertEqual(self.repo.students('ABC123'), ['Ali'])
+
+    def test_waitlist_in_join_order(self):
+        'waitlist bekleyenleri katilma sirasiyla dondurur.'
+        for name in ['Zeynep', 'Mert', 'Ayse']:
+            self.svc.join_waitlist('ABC123', name)
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep', 'Mert', 'Ayse'])
+
+    def test_waitlist_empty_for_new_course(self):
+        'Bekleyeni olmayan ders icin waitlist bos liste dondurur.'
+        self.assertEqual(self.svc.waitlist('MAT101'), [])
+
+    def test_waitlist_unknown_course_keyerror(self):
+        'Olmayan ders kodu icin waitlist KeyError verir.'
+        with self.assertRaises(KeyError):
+            self.svc.waitlist('XXX000')
+
+    def test_leave_waitlist_removes_student(self):
+        'leave_waitlist ogrenciyi bekleme listesinden cikarir ve None dondurur.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.svc.join_waitlist('ABC123', 'Mert')
+        self.assertIsNone(self.svc.leave_waitlist('ABC123', 'Zeynep'))
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Mert'])
+
+    def test_leave_waitlist_not_on_list_valueerror(self):
+        'Listede olmayan ogrenci icin leave_waitlist ValueError verir.'
+        with self.assertRaises(ValueError):
+            self.svc.leave_waitlist('ABC123', 'Zeynep')
+
+    def test_leave_waitlist_unknown_course_keyerror(self):
+        'Olmayan ders kodu icin leave_waitlist KeyError verir.'
+        with self.assertRaises(KeyError):
+            self.svc.leave_waitlist('XXX000', 'Zeynep')
+
+    def test_drop_places_first_waiting_student(self):
+        'drop ile bosalan yere bekleme listesinin ilk ogrencisi kaydedilir ve listeden cikar.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.svc.join_waitlist('ABC123', 'Mert')
+        self.svc.drop('ABC123', 'Ali')
+        self.assertEqual(self.repo.students('ABC123'), ['Zeynep'])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Mert'])
+
+    def test_drop_returns_none_with_waitlist(self):
+        'Bekleme listesi varken drop yine None dondurur.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.assertIsNone(self.svc.drop('ABC123', 'Ali'))
+
+    def test_placement_skips_student_with_three_courses_keeps_position(self):
+        'Uc dersi olan bekleyen atlanir ama listedeki yerini korur; sonraki uygun ogrenci yerlesir.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.svc.join_waitlist('ABC123', 'Mert')
+        self.svc.join_waitlist('ABC123', 'Ayse')
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        self.svc.drop('ABC123', 'Ali')
+        self.assertEqual(self.repo.students('ABC123'), ['Mert'])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep', 'Ayse'])
+
+    def test_placement_no_eligible_leaves_seat_empty(self):
+        'Uygun bekleyen yoksa bosalan yer bos kalir ve bekleyen listede kalir.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        self.svc.drop('ABC123', 'Ali')
+        self.assertEqual(self.repo.students('ABC123'), [])
+        self.assertEqual(self.svc.free_seats('ABC123'), 1)
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep'])
+
+    def test_placement_places_at_most_one_student(self):
+        'Bosalan her yere en fazla bir ogrenci yerlesir; kalan bekleyen listede kalir.'
+        self.svc.open_course('DEF456', 'Design', 2)
+        self.svc.enroll('DEF456', 'Ali')
+        self.svc.enroll('DEF456', 'Zeynep')
+        self.svc.join_waitlist('DEF456', 'Mert')
+        self.svc.join_waitlist('DEF456', 'Ayse')
+        self.svc.drop('DEF456', 'Ali')
+        self.assertEqual(self.repo.students('DEF456'), ['Mert', 'Zeynep'])
+        self.assertEqual(self.svc.waitlist('DEF456'), ['Ayse'])
+        self.assertEqual(self.svc.free_seats('DEF456'), 0)
+
+    def test_transfer_places_first_waiting_in_from_code(self):
+        'transfer from_code dersinde bosalan yere o dersin ilk uygun bekleyenini yerlestirir; transfer None dondurur.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self.svc.join_waitlist('ABC123', 'Mert')
+        self.assertIsNone(self.svc.transfer('Ali', 'ABC123', 'MAT101'))
+        self.assertEqual(self.repo.students('ABC123'), ['Zeynep'])
+        self.assertEqual(self.repo.students('MAT101'), ['Ali'])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Mert'])
+
+    def test_transfer_into_code_does_not_place(self):
+        'transfer to_code dersine yer acmaz; to_code bekleme listesi, uygun olmayan bekleyen varken degismez.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        self.svc.transfer('Ali', 'ABC123', 'MAT101')
+        self.assertEqual(self.repo.students('ABC123'), [])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep'])
+        self.svc.transfer('Ali', 'MAT101', 'ABC123')
+        self.assertEqual(self.repo.students('ABC123'), ['Ali'])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep'])
+
+    def test_stale_enrolled_waitlist_entry_skipped_and_removed(self):
+        'Listede olup derse sonradan yazilmis ogrenci yerlestirmede atlanir ve listeden silinir.'
+        self.svc.open_course('DEF456', 'Design', 2)
+        self.svc.enroll('DEF456', 'Ali')
+        self.svc.enroll('DEF456', 'Mert')
+        self.svc.join_waitlist('DEF456', 'Zeynep')
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        self.svc.drop('DEF456', 'Ali')
+        self.assertEqual(self.repo.students('DEF456'), ['Mert'])
+        self.assertEqual(self.svc.waitlist('DEF456'), ['Zeynep'])
+        self.svc.drop('AAA001', 'Zeynep')
+        self.svc.enroll('DEF456', 'Zeynep')
+        self.assertEqual(self.svc.join_waitlist('DEF456', 'Ayse'), 2)
+        self.svc.drop('DEF456', 'Mert')
+        self.assertEqual(self.repo.students('DEF456'), ['Ayse', 'Zeynep'])
+        self.assertEqual(self.svc.waitlist('DEF456'), [])
+
+    def test_enroll_ignores_waitlist(self):
+        'Bos yer varken enroll bekleme listesini yok sayar; bekleyen listede kalir.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        self._open_fillers()
+        for code in ['AAA001', 'AAA002', 'AAA003']:
+            self.svc.enroll(code, 'Zeynep')
+        self.svc.drop('ABC123', 'Ali')
+        self.svc.enroll('ABC123', 'Mert')
+        self.assertEqual(self.repo.students('ABC123'), ['Mert'])
+        self.assertEqual(self.svc.waitlist('ABC123'), ['Zeynep'])
+
+    def test_snapshot_excludes_waitlist(self):
+        'Bekleme listesi snapshot metnine girmez; snapshot yalnizca ders ve kayitli ogrencileri yazar.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        expected = json.dumps({'courses': [
+            {'code': 'ABC123', 'title': 'Algebra', 'seats': 1, 'students': ['Ali']},
+            {'code': 'MAT101', 'title': 'Calculus', 'seats': 30, 'students': []},
+        ]}, sort_keys=True)
+        self.assertEqual(self.repo.snapshot(), expected)
+
+    def test_restore_loses_waitlist(self):
+        'Depo geri yuklenip yeni CourseService kurulunca bekleme listesi bos olur.'
+        self.svc.join_waitlist('ABC123', 'Zeynep')
+        restored = CourseRepo.restore(self.repo.snapshot())
+        new_service = CourseService(restored)
+        self.assertEqual(new_service.waitlist('ABC123'), [])
