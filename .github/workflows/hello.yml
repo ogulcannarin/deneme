@@ -1,5 +1,7 @@
+name: Teslim testleri
 
-name: Python Testleri
+# Teslim edilen her görevin kabul testlerini koşturur (önceden yalnız test_hesaplama.py koşuyordu).
+# Sürümler, testlerin ajan platformunda koştuğu sabitlenmiş imajlarla aynı (vitest 5.0.0, TypeScript 6.0.3).
 
 on:
   push:
@@ -11,20 +13,42 @@ on:
       - main
 
 jobs:
-  test:
+  python:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Repository kodunu indir
-        uses: actions/checkout@v4
-
-      - name: Python kur
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Bağımlılıkları kur
+        run: python -m pip install pytest fastapi httpx
+      - name: Python kabul testleri
+        run: python -m pytest -v test_*.py
 
-      - name: Pytest kur
-        run: python -m pip install pytest
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Bağımlılıkları kur
+        run: |
+          [ -f package.json ] || echo '{"type": "module", "private": true}' > package.json
+          npm install --no-save vitest@5.0.0 typescript@6.0.3 @types/node@24.0.0
+      - name: Tür denetimi
+        run: npx tsc --noEmit --strict --target ES2023 --module ESNext --moduleResolution Bundler --types node --skipLibCheck --lib ES2023 --allowImportingTsExtensions *.ts
+      - name: TypeScript kabul testleri
+        run: npx vitest run --environment=node
 
-      - name: Testleri çalıştır
-        run: python -m pytest -v test_hesaplama.py
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Modül dosyası
+        run: "[ -f go.mod ] || printf 'module product\\n\\ngo 1.22\\n' > go.mod"
+      - name: Go kabul testleri
+        run: go test -v ./...
