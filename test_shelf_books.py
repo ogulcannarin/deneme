@@ -161,6 +161,41 @@ class LibraryTests(unittest.TestCase):
             lib.return_book('978-1', 'veli')
         self.assertEqual(lib.available('978-1'), 1)
 
+    def test_zero_copy_borrow_valueerror(self):
+        "Library.borrow('978-0', member) raises ValueError when the book was added via add_book(Book('978-0', title, 0)) with 0 copies, the same error as when no copy is free."
+        lib = Library()
+        lib.add_book(Book('978-0', 'Dune', 0))
+        with self.assertRaises(ValueError):
+            lib.borrow('978-0', 'ali')
+
+    def test_zero_copy_failed_borrow_keeps_available_zero(self):
+        "After add_book(Book('978-0', 'Dune', 0)) and a failed Library.borrow('978-0', 'ali') raising ValueError, available('978-0') returns 0, not -1."
+        lib = Library()
+        lib.add_book(Book('978-0', 'Dune', 0))
+        with self.assertRaises(ValueError):
+            lib.borrow('978-0', 'ali')
+        self.assertEqual(lib.available('978-0'), 0)
+
+    def test_zero_copy_failed_borrow_not_in_loans(self):
+        "After add_book(Book('978-0', 'Dune', 0)) and a failed Library.borrow('978-0', 'ali') raising ValueError, loans_of('ali') returns an empty list [] that does not contain '978-0'."
+        lib = Library()
+        lib.add_book(Book('978-0', 'Dune', 0))
+        with self.assertRaises(ValueError):
+            lib.borrow('978-0', 'ali')
+        self.assertEqual(lib.loans_of('ali'), [])
+
+    def test_zero_copy_failed_borrow_keeps_loan_limit(self):
+        "After a failed borrow('978-0', 'ali') of a 0-copy book raising ValueError, borrow('978-1') and borrow('978-2') still succeed for 'ali' and loans_of('ali') returns ['978-1', '978-2']."
+        lib = Library()
+        lib.add_book(Book('978-0', 'Dune', 0))
+        lib.add_book(Book('978-1', 'Kitap 1', 2))
+        lib.add_book(Book('978-2', 'Kitap 2', 2))
+        with self.assertRaises(ValueError):
+            lib.borrow('978-0', 'ali')
+        lib.borrow('978-1', 'ali')
+        lib.borrow('978-2', 'ali')
+        self.assertEqual(lib.loans_of('ali'), ['978-1', '978-2'])
+
 
 class LoanLimitTests(unittest.TestCase):
     def make_library(self):
