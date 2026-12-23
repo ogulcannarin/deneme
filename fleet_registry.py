@@ -5,12 +5,12 @@ Layers in this module:
   * pure deterministic valuation and similarity helpers,
   * VehicleRepository: sqlite3 access with parameterised SQL only,
   * VehicleService: all business rules (validation, price history,
-    soft delete, valuation, comparison and similarity search).
+    soft delete, valuation, comparison, similarity search and reports).
 '''
 
 import re
 import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
@@ -392,6 +392,15 @@ class VehicleService:
             raise LookupError('vehicle ' + str(vehicle_id) + ' not found')
         return row
 
+    def _any_row(self, vehicle_id: Any) -> sqlite3.Row:
+        '''Return the row for an id, including soft-deleted rows, or raise LookupError.'''
+        if not _is_int(vehicle_id):
+            raise LookupError('vehicle ' + repr(vehicle_id) + ' not found')
+        row = self._repo.fetch_vehicle(vehicle_id, include_deleted=True)
+        if row is None:
+            raise LookupError('vehicle ' + str(vehicle_id) + ' not found')
+        return row
+
     def create(self, data: Mapping) -> Dict[str, Any]:
         '''Validate and store a new vehicle; records the first price history entry.'''
         clean = validate_vehicle(data, calendar_year())
@@ -490,58 +499,111 @@ class VehicleService:
 
     def price_history(self, vehicle_id: int) -> List[Dict[str, Any]]:
         '''Return chronological price history, including for soft-deleted vehicles.'''
-        if not _is_int(vehicle_id) or self._repo.fetch_vehicle(vehicle_id, include_deleted=True) is None:
-            raise LookupError('vehicle ' + repr(vehicle_id) + ' not found')
+        row = self._any_row(vehicle_id)
+        vid = int(row['id'])
         return [
-            {'price': Decimal(row['price']), 'changed_at': row['changed_at']}
-            for row in self._repo.fetch_price_history(vehicle_id)
+            {'price': Decimal(entry['price']), 'changed_at': entry['changed_at']}
+            for entry in self._repo.fetch_price_history(vid)
         ]
 
     def estimate_value(self, vehicle_id: int, *, current_year: Optional[int] = None) -> Decimal:
-        '''Return the deterministic estimated value of an active vehicle.'''
-        reference = calendar_year() if current_year is None else current_year
-        if not _is_int(reference) or reference < MIN_YEAR:
-            raise ValueError('current_year must be an integer of at least ' + str(MIN_YEAR))
-        record = _record_from_row(self._active_row(vehicle_id))
-        return compute_value(
-            record['price'], record['year'], record['mileage_km'],
-            record['fuel_type'], record['transmission'], reference,
-        )
+        '''Estimate the current value of an active vehicle with the deterministic valuation rule.'''
+        row = self._active_row(vehicle_id)
+        if current_year is None:
+            reference = calendar_year()
+        else:
+            if not _is_int(current_year) or current_year < MIN_YEAR:
+                raise ValueError('current_year must be an integer of at least ' + str(MIN_YEAR))
+            reference = current_year
+        rec = _record_from_row(row)
+        return compute_value(rec['price'], rec['year'], rec['mileage_km'],
+                             rec['fuel_type'], rec['transmission'], reference)
 
-    def compare(self, ids: Sequence) -> Dict[str, Any]:
+    def compare(self, ids: Any) -> Dict[str, Any]:
         '''Compare 2 to 5 distinct active vehicles.
 
-        Returns the vehicles in input order and the fields whose values differ, in FIELD_ORDER.
+        Returns the vehicles in input order and the list of fields whose values differ.
         '''
-        if isinstance(ids, (str, bytes)) or not isinstance(ids, Sequence):
+        if not isinstance(ids, (list, tuple)):
             raise ValueError('ids must be a list of vehicle ids')
-        id_list = list(ids)
-        if not MIN_COMPARE_IDS <= len(id_list) <= MAX_COMPARE_IDS:
-            raise ValueError('compare requires between ' + str(MIN_COMPARE_IDS) + ' and ' + str(MAX_COMPARE_IDS) + ' ids')
-        if not all(_is_int(item) for item in id_list):
-            raise ValueError('vehicle ids must be integers')
-        if len(set(id_list)) != len(id_list):
-            raise ValueError('duplicate vehicle ids are not allowed')
-        vehicles = [_view_from_row(self._active_row(item)) for item in id_list]
-        differing = [field for field in FIELD_ORDER if len({view[field] for view in vehicles}) > 1]
-        return {'vehicles': vehicles, 'differing_fields': differing}
+        if not MIN_COMPARE_IDS <= len(ids) <= MAX_COMPARE_IDS:
+            raise ValueError('compare requires between ' + str(MIN_COMPARE_IDS)
+                             + ' and ' + str(MAX_COMPARE_IDS) + ' vehicle ids')
+        for item in ids:
+            if not _is_int(item):
+                raise LookupError('vehicle ' + repr(item) + ' not found')
+        if len(set(ids)) != len(ids):
+            raise ValueError('vehicle ids must not repeat')
+        views = [self.get(item) for item in ids]
+        differing = [
+            field for field in FIELD_ORDER
+            if len(set(view[field] for view in views)) > 1
+        ]
+        return {'vehicles': views, 'differing_fields': differing}
 
     def find_similar(self, vehicle_id: int, *, limit: int = DEFAULT_SIMILAR_LIMIT) -> List[Dict[str, Any]]:
-        '''Return up to limit active vehicles ranked by weighted similarity to the source.
-
-        The source vehicle itself is excluded. Ties are broken by id.
-        '''
+        '''Return up to limit active vehicles most similar to the given one, excluding itself.'''
         if not _is_int(limit) or limit < 1:
             raise ValueError('limit must be a positive integer')
         source_row = self._active_row(vehicle_id)
         source_id = int(source_row['id'])
-        source = _record_from_row(source_row)
-        candidates = []
+        base = _record_from_row(source_row)
+        scored = []
         for row in self._repo.fetch_active_rows():
-            candidate_id = int(row['id'])
-            if candidate_id == source_id:
+            other_id = int(row['id'])
+            if other_id == source_id:
                 continue
-            distance = similarity_distance(source, _record_from_row(row))
-            candidates.append((distance, candidate_id, row))
-        candidates.sort(key=lambda item: (item[0], item[1]))
-        return [_view_from_row(row) for _, _, row in candidates[:limit]]
+            distance = similarity_distance(base, _record_from_row(row))
+            scored.append((distance, other_id, row))
+        scored.sort(key=lambda item: (item[0], item[1]))
+        return [_view_from_row(item[2]) for item in scored[:limit]]
+
+    def brand_summary(self) -> List[Dict[str, Any]]:
+        '''Summarise active vehicles per exact brand name using the stored current price.
+
+        Sorted by vehicle count descending, then brand name ascending.
+        '''
+        groups: Dict[str, List[Decimal]] = {}
+        for row in self._repo.fetch_active_rows():
+            groups.setdefault(row['brand'], []).append(Decimal(row['price']))
+        summary: List[Dict[str, Any]] = []
+        for brand, prices in groups.items():
+            total = sum(prices, Decimal('0'))
+            average = (total / len(prices)).quantize(CENT, rounding=ROUND_HALF_UP)
+            summary.append({
+                'brand': brand,
+                'count': len(prices),
+                'average_price': average,
+                'lowest_price': min(prices),
+            })
+        summary.sort(key=lambda item: (-item['count'], item['brand']))
+        return summary
+
+    def price_drops(self, min_percent: Any = 10) -> List[Dict[str, Any]]:
+        '''Return active vehicles whose current price is at least min_percent below their first recorded price.
+
+        Sorted by the absolute drop descending, then vehicle id ascending.
+        '''
+        if not _is_int(min_percent) or min_percent < 1 or min_percent > 100:
+            raise ValueError('min_percent must be an integer between 1 and 100')
+        threshold = Decimal(min_percent)
+        result: List[Dict[str, Any]] = []
+        for row in self._repo.fetch_active_rows():
+            vid = int(row['id'])
+            history = self._repo.fetch_price_history(vid)
+            if not history:
+                continue
+            first = Decimal(history[0]['price'])
+            current = Decimal(row['price'])
+            drop = first - current
+            if first <= 0 or drop <= 0:
+                continue
+            if drop * 100 >= first * threshold:
+                result.append({
+                    'vehicle_id': vid,
+                    'first_price': first,
+                    'price': current,
+                    'drop': drop,
+                })
+        result.sort(key=lambda item: (-item['drop'], item['vehicle_id']))
+        return result
