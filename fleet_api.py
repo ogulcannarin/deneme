@@ -110,10 +110,11 @@ def create_app(db_path: str = 'fleet.db') -> FastAPI:
         transmission: Optional[str] = Query(default=None),
         limit: int = Query(default=DEFAULT_LIST_LIMIT),
         offset: int = Query(default=0),
+        sort: Optional[str] = Query(default=None, description='price, year or mileage_km; prefix with - for descending'),
     ):
         rows = service.list_vehicles(
             brand=brand, fuel_type=fuel_type, body_type=body_type,
-            transmission=transmission, limit=limit, offset=offset,
+            transmission=transmission, limit=limit, offset=offset, sort=sort,
         )
         return _public(rows)
 
@@ -134,6 +135,10 @@ def create_app(db_path: str = 'fleet.db') -> FastAPI:
     async def delete_vehicle(vehicle_id: int):
         service.delete(vehicle_id)
         return Response(status_code=204)
+
+    @app.post('/vehicles/{vehicle_id}/restore', summary='Restore a soft-deleted vehicle')
+    async def restore_vehicle(vehicle_id: int):
+        return _public(service.restore(vehicle_id))
 
     @app.get('/vehicles/{vehicle_id}/value', summary='Estimate vehicle value')
     async def estimate_vehicle_value(vehicle_id: int, current_year: Optional[int] = Query(default=None)):

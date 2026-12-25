@@ -5,7 +5,7 @@ Layers in this module:
   * pure deterministic valuation and similarity helpers,
   * VehicleRepository: sqlite3 access with parameterised SQL only,
   * VehicleService: all business rules (validation, price history,
-    soft delete, valuation, comparison and similarity search).
+    soft delete, restore, valuation, comparison and similarity search).
 '''
 
 import re
@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 FIELD_ORDER = ('brand', 'model', 'year', 'mileage_km', 'fuel_type', 'transmission', 'body_type', 'price')
 FUEL_TYPES = frozenset(('petrol', 'diesel', 'lpg', 'hybrid', 'electric'))
@@ -174,6 +174,19 @@ def _normalize_price_bound(name: str, value: Any) -> Optional[Decimal]:
     return amount
 
 
+def _parse_sort(sort: Any) -> Optional[Tuple[str, bool]]:
+    '''Parse an optional sort value into (field, descending). None means no sort.'''
+    if sort is None:
+        return None
+    if not isinstance(sort, str):
+        raise ValueError('sort must be a string')
+    descending = sort.startswith('-')
+    field = sort[1:] if descending else sort
+    if field not in SORT_KEYS:
+        raise ValueError('sort must be one of price, year, mileage_km, optionally prefixed with a minus sign')
+    return field, descending
+
+
 def _ensure_mapping(data: Any) -> Mapping:
     '''Ensure the payload is a mapping.'''
     if not isinstance(data, Mapping):
@@ -263,6 +276,13 @@ def _view_from_row(row: sqlite3.Row) -> Dict[str, Any]:
     return view
 
 
+SORT_KEYS: Dict[str, Callable[[sqlite3.Row], Any]] = {
+    'price': lambda row: Decimal(row['price']),
+    'year': lambda row: int(row['year']),
+    'mileage_km': lambda row: int(row['mileage_km']),
+}
+
+
 class VehicleRepository:
     '''SQLite persistence. Holds no business rules; all SQL is parameterised.'''
 
@@ -326,6 +346,14 @@ class VehicleRepository:
         '''Soft delete an active vehicle; return the number of affected rows.'''
         cursor = self._conn.execute(
             'UPDATE vehicles SET deleted = 1 WHERE id = ? AND deleted = 0',
+            (vehicle_id,),
+        )
+        return cursor.rowcount
+
+    def restore_vehicle(self, vehicle_id: int) -> int:
+        '''Clear the soft-delete marker of a deleted vehicle; return the number of affected rows.'''
+        cursor = self._conn.execute(
+            'UPDATE vehicles SET deleted = 0 WHERE id = ? AND deleted = 1',
             (vehicle_id,),
         )
         return cursor.rowcount
@@ -413,15 +441,20 @@ class VehicleService:
     def list_vehicles(self, *, brand: Optional[str] = None, fuel_type: Optional[str] = None,
                       body_type: Optional[str] = None, limit: int = DEFAULT_LIST_LIMIT,
                       offset: int = 0, transmission: Optional[str] = None,
-                      min_price: Any = None, max_price: Any = None) -> List[Dict[str, Any]]:
-        '''List active vehicles with exact-match filters, an optional inclusive price range and limit/offset paging.
+                      min_price: Any = None, max_price: Any = None,
+                      sort: Optional[str] = None) -> List[Dict[str, Any]]:
+        '''List active vehicles with exact-match filters, an optional inclusive price range,
+        an optional sort and limit/offset paging.
 
-        Price bounds are applied before limit/offset, so paging runs over the filtered list.
+        Filters and price bounds are applied first, then the optional sort, then limit/offset.
+        Without sort the result is ordered by id. Sort values are price, year or mileage_km,
+        optionally prefixed with a minus sign for descending order. Ties keep id ascending order.
         '''
         if not _is_int(limit) or limit < 0:
             raise ValueError('limit must be a non-negative integer')
         if not _is_int(offset) or offset < 0:
             raise ValueError('offset must be a non-negative integer')
+        sort_spec = _parse_sort(sort)
         low = _normalize_price_bound('min_price', min_price)
         high = _normalize_price_bound('max_price', max_price)
         if low is not None and high is not None and low > high:
@@ -435,7 +468,7 @@ class VehicleService:
             filters['body_type'] = validate_enum('body_type', body_type)
         if transmission is not None:
             filters['transmission'] = validate_enum('transmission', transmission)
-        if low is None and high is None:
+        if low is None and high is None and sort_spec is None:
             rows = self._repo.search_vehicles(filters, limit, offset)
             return [_view_from_row(row) for row in rows]
         matching = self._repo.search_vehicles(filters, None, 0)
@@ -447,8 +480,32 @@ class VehicleService:
             if high is not None and price > high:
                 continue
             selected.append(row)
+        if sort_spec is not None:
+            field, descending = sort_spec
+            key_func = SORT_KEYS[field]
+            selected.sort(key=key_func, reverse=descending)
         page = selected[offset:offset + limit]
         return [_view_from_row(row) for row in page]
+
+    def restore(self, vehicle_id: Any) -> Dict[str, Any]:
+        '''Restore a soft-deleted vehicle. Price history is left untouched.
+
+        Raises LookupError for unknown, active or non-integer ids.
+        '''
+        if not _is_int(vehicle_id):
+            raise LookupError('vehicle ' + repr(vehicle_id) + ' not found')
+        row = self._repo.fetch_vehicle(vehicle_id, include_deleted=True)
+        if row is None or int(row['deleted']) == 0:
+            raise LookupError('vehicle ' + str(vehicle_id) + ' is not deleted or does not exist')
+        self._repo.begin()
+        try:
+            if self._repo.restore_vehicle(vehicle_id) != 1:
+                raise LookupError('vehicle ' + str(vehicle_id) + ' is not deleted or does not exist')
+            self._repo.commit()
+        except Exception:
+            self._repo.rollback()
+            raise
+        return self.get(vehicle_id)
 
     def update(self, vehicle_id: int, data: Mapping) -> Dict[str, Any]:
         '''Partially update an active vehicle; only supplied keys change.
