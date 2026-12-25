@@ -456,5 +456,216 @@ class RestApiTests(unittest.TestCase):
         self.assertEqual(r.json()['price'], 15000.5)
 
 
+class BrandSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+
+    def test_brand_summary_keys_count_and_prices(self):
+        '''brand_summary her marka icin tam {brand, count, average_price, lowest_price} anahtarlarini, aktif arac sayisini, Decimal ortalamayi ve Decimal en dusuk fiyati dondurur.'''
+        self.svc.create(car(price=Decimal('1000.00')))
+        self.svc.create(car(model='Yaris', price=Decimal('2000.00')))
+        self.svc.create(car(brand='Fiat', price=Decimal('500.00')))
+        summary = {item['brand']: item for item in self.svc.brand_summary()}
+        self.assertEqual(set(summary.keys()), {'Toyota', 'Fiat'})
+        toyota = summary['Toyota']
+        self.assertEqual(set(toyota.keys()), {'brand', 'count', 'average_price', 'lowest_price'})
+        self.assertEqual(toyota['count'], 2)
+        self.assertIsInstance(toyota['average_price'], Decimal)
+        self.assertEqual(toyota['average_price'], Decimal('1500.00'))
+        self.assertIsInstance(toyota['lowest_price'], Decimal)
+        self.assertEqual(toyota['lowest_price'], Decimal('1000.00'))
+        self.assertEqual(summary['Fiat']['count'], 1)
+
+    def test_brand_summary_average_rounds_half_up(self):
+        '''brand_summary average_price iki ondalige yarim yukari yuvarlanir: (1000.00 + 1000.01) / 2 = 1000.01; (1000.00 + 1000.00 + 1000.01) / 3 = 1000.00.'''
+        self.svc.create(car(price=Decimal('1000.00')))
+        self.svc.create(car(model='Yaris', price=Decimal('1000.01')))
+        self.assertEqual(self.svc.brand_summary()[0]['average_price'], Decimal('1000.01'))
+        self.svc.create(car(model='Golf', price=Decimal('1000.00')))
+        self.assertEqual(self.svc.brand_summary()[0]['average_price'], Decimal('1000.00'))
+
+    def test_brand_summary_orders_by_count_then_brand(self):
+        "brand_summary() bir liste döndürür; öğeler 'brand','count','average_price','lowest_price' anahtarlı; count'a göre azalan, eşitlikte marka adına göre artan (Python metin sıralaması) sıralanır."
+        for _ in range(3):
+            self.svc.create(car(brand='Toyota'))
+        for _ in range(2):
+            self.svc.create(car(brand='Bmw'))
+        for _ in range(2):
+            self.svc.create(car(brand='Audi'))
+        self.svc.create(car(brand='Fiat'))
+        self.svc.create(car(brand='toyota'))
+        summary = self.svc.brand_summary()
+        self.assertEqual([item['brand'] for item in summary],
+                         ['Toyota', 'Audi', 'Bmw', 'Fiat', 'toyota'])
+        self.assertEqual([item['count'] for item in summary], [3, 2, 2, 1, 1])
+
+    def test_brand_summary_brand_names_compared_exactly(self):
+        '''Marka adlari kayitta oldugu gibi karsilastirilir; 'Toyota' ve 'toyota' ayri markalar olarak her biri count 1 ile listelenir.'''
+        self.svc.create(car(brand='Toyota', price=Decimal('1000.00')))
+        self.svc.create(car(brand='toyota', price=Decimal('2000.00')))
+        summary = {item['brand']: item for item in self.svc.brand_summary()}
+        self.assertEqual(set(summary.keys()), {'Toyota', 'toyota'})
+        self.assertEqual(summary['Toyota']['count'], 1)
+        self.assertEqual(summary['toyota']['count'], 1)
+        self.assertEqual(summary['toyota']['lowest_price'], Decimal('2000.00'))
+
+    def test_brand_summary_empty_without_active_vehicles(self):
+        '''brand_summary aktif arac yokken bos liste dondurur; tek araci silinen tek marka da listede yer almaz.'''
+        self.assertEqual(self.svc.brand_summary(), [])
+        v = self.svc.create(car())
+        self.svc.delete(v['id'])
+        self.assertEqual(self.svc.brand_summary(), [])
+
+    def test_brand_summary_excludes_deleted_vehicles(self):
+        "brand_summary() bir liste döndürür (öğeler 'brand','count','average_price','lowest_price' anahtarlı); silinmiş (soft delete) araçlar count, average_price ve lowest_price'ı etkilemez."
+        cheap = self.svc.create(car(price=Decimal('1000.00')))
+        self.svc.create(car(model='Yaris', price=Decimal('3000.00')))
+        self.svc.delete(cheap['id'])
+        summary = self.svc.brand_summary()
+        self.assertEqual(len(summary), 1)
+        self.assertEqual(summary[0]['count'], 1)
+        self.assertEqual(summary[0]['average_price'], Decimal('3000.00'))
+        self.assertEqual(summary[0]['lowest_price'], Decimal('3000.00'))
+
+
+class PriceDropTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+
+    def priced(self, first, current, **overrides):
+        v = self.svc.create(car(price=Decimal(first), **overrides))
+        if Decimal(current) != Decimal(first):
+            self.svc.update(v['id'], {'price': Decimal(current)})
+        return v['id']
+
+    def test_price_drops_keys_types_and_values(self):
+        "price_drops() bir liste döndürür; her öğe tam 'vehicle_id','first_price','price','drop' anahtarlarına sahip; vehicle_id int, diğerleri Decimal; drop = first_price - price."
+        vid = self.priced('1000.00', '900.00')
+        result = self.svc.price_drops()
+        self.assertEqual(len(result), 1)
+        item = result[0]
+        self.assertEqual(set(item.keys()), {'vehicle_id', 'first_price', 'price', 'drop'})
+        self.assertIsInstance(item['vehicle_id'], int)
+        self.assertEqual(item['vehicle_id'], vid)
+        self.assertIsInstance(item['first_price'], Decimal)
+        self.assertIsInstance(item['price'], Decimal)
+        self.assertIsInstance(item['drop'], Decimal)
+        self.assertEqual(item['first_price'], Decimal('1000.00'))
+        self.assertEqual(item['price'], Decimal('900.00'))
+        self.assertEqual(item['drop'], Decimal('100.00'))
+
+    def test_price_drops_first_price_is_first_recorded(self):
+        'price_drops() bir liste döndürür; first_price aracın kaydedilen ilk fiyatıdır (birden çok güncellemeden sonra da), price şimdiki fiyattır, drop = first_price - price (Decimal).'
+        v = self.svc.create(car(price=Decimal('1000.00')))
+        self.svc.update(v['id'], {'price': Decimal('500.00')})
+        self.svc.update(v['id'], {'price': Decimal('800.00')})
+        result = self.svc.price_drops()
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['first_price'], Decimal('1000.00'))
+        self.assertEqual(result[0]['price'], Decimal('800.00'))
+        self.assertEqual(result[0]['drop'], Decimal('200.00'))
+
+    def test_price_drops_threshold_inclusive(self):
+        '''Arac yalnizca simdiki fiyati ilk fiyattan en az min_percent yuzde dusukse listelenir; tam sinir (1000 -> 900, %10) dahildir, %9.99 ve artis dahil degildir.'''
+        at_limit = self.priced('1000.00', '900.00')
+        just_below = self.priced('1000.00', '900.10')
+        five_percent = self.priced('1000.00', '950.00')
+        self.priced('1000.00', '1100.00')
+        self.assertEqual([x['vehicle_id'] for x in self.svc.price_drops(min_percent=10)], [at_limit])
+        self.assertEqual(set(x['vehicle_id'] for x in self.svc.price_drops(min_percent=9)),
+                         {at_limit, just_below})
+        self.assertEqual(set(x['vehicle_id'] for x in self.svc.price_drops(min_percent=5)),
+                         {at_limit, just_below, five_percent})
+
+    def test_price_drops_default_min_percent_is_ten(self):
+        'price_drops() min_percent verilmezse 10 kullanır; ilk fiyat 1000.00 iken şimdiki 900.00 (dahil) ve 900.10 (hariç) ile; sonuç price_drops(min_percent=10) ile aynı bir liste olur.'
+        at_limit = self.priced('1000.00', '900.00')
+        self.priced('1000.00', '900.10')
+        self.assertEqual([x['vehicle_id'] for x in self.svc.price_drops()], [at_limit])
+        self.assertEqual(self.svc.price_drops(), self.svc.price_drops(min_percent=10))
+
+    def test_price_drops_order_by_drop_then_id(self):
+        '''price_drops once dusus tutarina gore azalan, esitlikte kucuk vehicle_id once gelecek sekilde siralar.'''
+        first_equal = self.priced('1000.00', '900.00')
+        second_equal = self.priced('500.00', '400.00')
+        bigger_percent_small_lira = self.priced('1000.00', '899.99')
+        biggest = self.priced('2000.00', '1000.00')
+        result = self.svc.price_drops()
+        self.assertEqual([x['vehicle_id'] for x in result],
+                         [biggest, bigger_percent_small_lira, first_equal, second_equal])
+        self.assertEqual(result[2]['drop'], result[3]['drop'])
+
+    def test_price_drops_min_percent_bounds(self):
+        "price_drops(min_percent) 1 ve 100 tam sayılarını kabul eder (liste döner); 0, 101, 10.5 ve 'ten' değerleri ValueError yükseltir."
+        self.priced('1000.00', '900.00')
+        self.assertIsInstance(self.svc.price_drops(min_percent=1), list)
+        self.assertEqual(self.svc.price_drops(min_percent=100), [])
+        for bad in (0, 101, 10.5, 'ten'):
+            with self.subTest(value=bad):
+                with self.assertRaises(ValueError):
+                    self.svc.price_drops(min_percent=bad)
+
+    def test_price_drops_excludes_deleted(self):
+        'Silinmiş (soft delete) araç price_drops() bir liste sonucunda yer almaz; ilk fiyat 1000.00 iken şimdiki fiyatlar 500.00 (silinen) ve 900.00 (kalan) ile test edilir.'
+        gone = self.priced('1000.00', '500.00')
+        kept = self.priced('1000.00', '900.00')
+        self.svc.delete(gone)
+        self.assertEqual([x['vehicle_id'] for x in self.svc.price_drops()], [kept])
+
+
+class RestSummaryAndDropTests(unittest.TestCase):
+    def test_rest_brand_summary_returns_list(self):
+        '''GET /brands/summary HTTP 200 ile brand_summary listesini dondurur; fiyatlar JSON sayisi olarak gelir.'''
+        client = TestClient(create_app(':memory:'))
+        client.post('/vehicles', json=rest_car(price=1000))
+        client.post('/vehicles', json=rest_car(price=1001))
+        r = client.get('/brands/summary')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), [{'brand': 'Toyota', 'count': 2, 'average_price': 1000.5,
+                                     'lowest_price': 1000.0}])
+
+    def test_rest_price_drops_default_and_min_percent(self):
+        '''GET /vehicles/price-drops HTTP 200 ile price_drops listesini dondurur; min_percent yoksa 10 kullanilir ve ?min_percent=N sinir degerini uygular.'''
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car(price=1000)).json()['id']
+        client.put('/vehicles/%d' % vid, json={'price': 900})
+        r = client.get('/vehicles/price-drops')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), [{'vehicle_id': vid, 'first_price': 1000.0, 'price': 900.0,
+                                     'drop': 100.0}])
+        self.assertEqual(client.get('/vehicles/price-drops?min_percent=11').json(), [])
+        self.assertEqual(len(client.get('/vehicles/price-drops?min_percent=10').json()), 1)
+
+    def test_rest_price_drops_invalid_min_percent_422(self):
+        '''GET /vehicles/price-drops icin min_percent 0, 101 veya 'abc' HTTP 422 doner; 1 ve 100 HTTP 200 doner.'''
+        client = TestClient(create_app(':memory:'))
+        for bad in ('0', '101', 'abc'):
+            with self.subTest(value=bad):
+                self.assertEqual(client.get('/vehicles/price-drops?min_percent=' + bad).status_code, 422)
+        self.assertEqual(client.get('/vehicles/price-drops?min_percent=1').status_code, 200)
+        self.assertEqual(client.get('/vehicles/price-drops?min_percent=100').status_code, 200)
+
+    def test_rest_price_drops_json_numbers(self):
+        '''price_drops JSON govdesinde first_price, price ve drop sayi (float), vehicle_id JSON tam sayisi (int) olarak doner.'''
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car(price=1000)).json()['id']
+        client.put('/vehicles/%d' % vid, json={'price': 900})
+        item = client.get('/vehicles/price-drops').json()[0]
+        self.assertIsInstance(item['vehicle_id'], int)
+        self.assertNotIsInstance(item['vehicle_id'], bool)
+        self.assertIsInstance(item['first_price'], float)
+        self.assertIsInstance(item['price'], float)
+        self.assertIsInstance(item['drop'], float)
+
+    def test_rest_price_drops_route_keeps_vehicle_route(self):
+        '''Yeni /vehicles/price-drops rotasi mevcut GET /vehicles/{id} yanitini degistirmez: var olan arac 200 doner.'''
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car()).json()['id']
+        self.assertEqual(client.get('/vehicles/price-drops').status_code, 200)
+        r = client.get('/vehicles/%d' % vid)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['id'], vid)
+
+
 if __name__ == '__main__':
     unittest.main()

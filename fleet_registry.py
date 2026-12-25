@@ -5,7 +5,7 @@ Layers in this module:
   * pure deterministic valuation and similarity helpers,
   * VehicleRepository: sqlite3 access with parameterised SQL only,
   * VehicleService: all business rules (validation, price history,
-    soft delete, valuation, comparison and similarity search).
+    soft delete, valuation, comparison, similarity search and reports).
 '''
 
 import re
@@ -372,6 +372,14 @@ class VehicleRepository:
             (vehicle_id,),
         ).fetchall()
 
+    def fetch_active_price_history(self) -> List[sqlite3.Row]:
+        '''Return (vehicle_id, price) history rows of active vehicles in insertion order.'''
+        return self._conn.execute(
+            'SELECT ph.vehicle_id AS vehicle_id, ph.price AS price '
+            'FROM price_history AS ph JOIN vehicles AS v ON v.id = ph.vehicle_id '
+            'WHERE v.deleted = 0 ORDER BY ph.id',
+        ).fetchall()
+
 
 class VehicleService:
     '''Business rules for the vehicle inventory.'''
@@ -545,3 +553,56 @@ class VehicleService:
             candidates.append((distance, candidate_id, row))
         candidates.sort(key=lambda item: (item[0], item[1]))
         return [_view_from_row(row) for _, _, row in candidates[:limit]]
+
+    def brand_summary(self) -> List[Dict[str, Any]]:
+        '''Summarise active vehicles per exact brand string.
+
+        Each entry has brand, count, average_price (Decimal, half-up to cents) and lowest_price.
+        Sorted by count descending, then brand ascending.
+        '''
+        groups: Dict[str, List[Decimal]] = {}
+        for row in self._repo.fetch_active_rows():
+            groups.setdefault(row['brand'], []).append(Decimal(row['price']))
+        summary: List[Dict[str, Any]] = []
+        for brand, prices in groups.items():
+            total = sum(prices, Decimal('0'))
+            average = (total / Decimal(len(prices))).quantize(CENT, rounding=ROUND_HALF_UP)
+            summary.append({
+                'brand': brand,
+                'count': len(prices),
+                'average_price': average,
+                'lowest_price': min(prices),
+            })
+        summary.sort(key=lambda item: (-item['count'], item['brand']))
+        return summary
+
+    def price_drops(self, min_percent: Any = 10) -> List[Dict[str, Any]]:
+        '''Return active vehicles whose current price is at least min_percent below their first recorded price.
+
+        The threshold is inclusive. Results are sorted by drop amount descending, then vehicle_id ascending.
+        '''
+        if not _is_int(min_percent) or min_percent < 1 or min_percent > 100:
+            raise ValueError('min_percent must be an integer between 1 and 100')
+        current: Dict[int, Decimal] = {}
+        for row in self._repo.fetch_active_rows():
+            current[int(row['id'])] = Decimal(row['price'])
+        first: Dict[int, Decimal] = {}
+        for row in self._repo.fetch_active_price_history():
+            vid = int(row['vehicle_id'])
+            if vid not in first:
+                first[vid] = Decimal(row['price'])
+        drops: List[Dict[str, Any]] = []
+        for vid, price in current.items():
+            if vid not in first:
+                continue
+            start = first[vid]
+            drop = start - price
+            if drop * 100 >= start * min_percent:
+                drops.append({
+                    'vehicle_id': vid,
+                    'first_price': start,
+                    'price': price,
+                    'drop': drop,
+                })
+        drops.sort(key=lambda item: (-item['drop'], item['vehicle_id']))
+        return drops
