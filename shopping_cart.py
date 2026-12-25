@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
-from typing import Optional, Union
+from typing import Any, Optional, Union
 
 CENT: Decimal = Decimal('0.01')
 HUNDRED: Decimal = Decimal('100')
@@ -134,6 +134,57 @@ class Cart:
             raise KeyError(key)
         del self._lines[key]
 
+    def set_quantity(self, name: str, quantity: int) -> None:
+        '''Set the quantity of an existing line; a quantity of 0 removes the line.
+
+        The line order and unit price are kept. The quantity is validated before the
+        product lookup.
+
+        Raises:
+            ValueError: if quantity is not a non-negative int (bool is rejected).
+            KeyError: if the product is not in the cart.
+        '''
+        if isinstance(quantity, bool) or not isinstance(quantity, int):
+            raise ValueError('quantity must be an int')
+        if quantity < 0:
+            raise ValueError('quantity must not be negative')
+        key = _normalize_name(name)
+        if key not in self._lines:
+            raise KeyError(key)
+        if quantity == 0:
+            del self._lines[key]
+        else:
+            self._lines[key].quantity = quantity
+
+    def merge(self, other: Cart) -> None:
+        '''Add every line of another cart into this cart.
+
+        Shared products have their quantities summed; new products are appended in the
+        order of the other cart. The other cart, including its discounts, is never changed
+        or copied. All unit prices are checked before any change is made, so a price
+        mismatch raises ValueError and leaves this cart unchanged. Merging a cart with
+        itself doubles every quantity.
+
+        Raises:
+            ValueError: if other is not a Cart, or a shared product has a different unit price.
+        '''
+        if not isinstance(other, Cart):
+            raise ValueError('other must be a Cart')
+        incoming = other.items()
+        for name, _quantity, unit_price in incoming:
+            existing = self._lines.get(name)
+            if existing is not None and existing.unit_price != unit_price:
+                raise ValueError(
+                    f'product {name!r} has unit price {existing.unit_price} here '
+                    f'but {unit_price} in the other cart'
+                )
+        for name, quantity, unit_price in incoming:
+            existing = self._lines.get(name)
+            if existing is None:
+                self._lines[name] = CartLine(quantity=quantity, unit_price=unit_price)
+            else:
+                existing.quantity += quantity
+
     def apply_discount(self, percent: MoneyInput) -> None:
         '''Add a percentage discount that compounds with the discounts already applied.
 
@@ -198,3 +249,28 @@ class Cart:
             ctx.prec = 200
             amount = subtotal * self._remaining_factor()
         return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+    def summary(self) -> dict[str, Any]:
+        '''Return lines, rounded subtotal, discount amount and total as a dict.
+
+        Each line holds name, quantity, unit_price and the unrounded amount.
+        subtotal is the undiscounted sum rounded to 2 places with ROUND_HALF_UP,
+        total equals total(), and discount equals subtotal minus total.
+        '''
+        lines = [
+            {
+                'name': name,
+                'quantity': line.quantity,
+                'unit_price': line.unit_price,
+                'amount': line.amount,
+            }
+            for name, line in self._lines.items()
+        ]
+        with localcontext() as ctx:
+            ctx.prec = 200
+            subtotal = self.subtotal().quantize(CENT, rounding=ROUND_HALF_UP)
+        total = self.total()
+        with localcontext() as ctx:
+            ctx.prec = 200
+            discount = subtotal - total
+        return {'lines': lines, 'subtotal': subtotal, 'discount': discount, 'total': total}

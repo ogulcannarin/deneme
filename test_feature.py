@@ -172,5 +172,237 @@ class CartCompoundingTests(unittest.TestCase):
         self.assertIsNone(cart.discount_percent)
 
 
+class CartSetQuantityTests(unittest.TestCase):
+    def test_set_quantity_adedi_gunceller(self):
+        'set_quantity(ad, adet) satirin adedini verilen adede esitler: elma 2 iken 5 yapilinca items adedi 5 ve total 7.50 olmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        cart.set_quantity('elma', 5)
+        self.assertEqual(cart.items(), [('elma', 5, Decimal('1.50'))])
+        self.assertEqual(cart.total(), Decimal('7.50'))
+
+    def test_set_quantity_sira_ve_fiyati_korur(self):
+        'set_quantity satirin sirasini ve birim fiyatini degistirmez: ortadaki satirin adedi 5 yapilinca items sirasi ve fiyatlar ayni kalmali.'
+        cart = Cart()
+        cart.add_item('a', 1, Decimal('1.00'))
+        cart.add_item('b', 2, Decimal('2.00'))
+        cart.add_item('c', 3, Decimal('3.00'))
+        cart.set_quantity('b', 5)
+        self.assertEqual(cart.items(), [('a', 1, Decimal('1.00')), ('b', 5, Decimal('2.00')), ('c', 3, Decimal('3.00'))])
+
+    def test_set_quantity_sifir_satiri_siler(self):
+        'set_quantity(ad, 0) o urunun tum satirini sepetten cikarir: line_count 1 olmali ve kalan satir items icinde kalmali.'
+        cart = Cart()
+        cart.add_item('a', 1, Decimal('1.00'))
+        cart.add_item('b', 2, Decimal('2.00'))
+        cart.set_quantity('a', 0)
+        self.assertEqual(cart.line_count, 1)
+        self.assertEqual(cart.items(), [('b', 2, Decimal('2.00'))])
+
+    def test_set_quantity_negatif_valueerror(self):
+        'Negatif adet (-1 ve -5) set_quantity ile verildiginde ValueError firlatilmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        with self.assertRaises(ValueError):
+            cart.set_quantity('elma', -1)
+        with self.assertRaises(ValueError):
+            cart.set_quantity('elma', -5)
+
+    def test_set_quantity_sinir_bir_kabul(self):
+        'Adet 1 kabul edilir: set_quantity(ad, 1) satiri 1 adede indirir ve items (ad, 1, fiyat) olmali.'
+        cart = Cart()
+        cart.add_item('elma', 4, Decimal('1.50'))
+        cart.set_quantity('elma', 1)
+        self.assertEqual(cart.items(), [('elma', 1, Decimal('1.50'))])
+
+    def test_set_quantity_tam_sayi_olmayan_valueerror(self):
+        'Tam sayi olmayan adet (1.5, metin olarak 2, 2.0 float, True bool) set_quantity ile ValueError firlatilmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        for bad in (1.5, '2', 2.0, True):
+            with self.assertRaises(ValueError):
+                cart.set_quantity('elma', bad)
+
+    def test_set_quantity_olmayan_urun_keyerror(self):
+        'Sepette olmayan urun icin set_quantity KeyError firlatmali.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('1.00'))
+        with self.assertRaises(KeyError):
+            cart.set_quantity('yok', 2)
+
+    def test_set_quantity_gecersiz_adet_once_kontrol(self):
+        'Gecersiz adet (-1 veya 2.0) sepette olmayan urun icin de ValueError firlatmali; adet kontrolu urun aramasindan once yapilir.'
+        cart = Cart()
+        with self.assertRaises(ValueError):
+            cart.set_quantity('yok', -1)
+        with self.assertRaises(ValueError):
+            cart.set_quantity('yok', 2.0)
+
+    def test_set_quantity_ad_bosluklari_atilir(self):
+        'set_quantity icinde urun adinin bastaki ve sondaki bosluklari atilarak karsilastirilir: 2 bosluklu ad elma satirini 4 adede ayarlar.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        cart.set_quantity('  elma  ', 4)
+        self.assertEqual(cart.items(), [('elma', 4, Decimal('1.50'))])
+
+
+class CartMergeTests(unittest.TestCase):
+    def test_merge_satirlari_ekler(self):
+        'merge(other) bos sepete other sepetinin tum satirlarini ekler: items other.items() ile ayni olmali.'
+        other = Cart()
+        other.add_item('a', 2, Decimal('1.00'))
+        other.add_item('b', 1, Decimal('2.00'))
+        cart = Cart()
+        cart.merge(other)
+        self.assertEqual(cart.items(), other.items())
+
+    def test_merge_ortak_urun_adetleri_toplar(self):
+        'Ayni urun iki sepette de varsa merge adetleri toplar: elma 2 + 3 adet, birim fiyat 1.50 ile items 5 adet ve total 7.50 olmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        other = Cart()
+        other.add_item('elma', 3, Decimal('1.50'))
+        cart.merge(other)
+        self.assertEqual(cart.items(), [('elma', 5, Decimal('1.50'))])
+        self.assertEqual(cart.total(), Decimal('7.50'))
+
+    def test_merge_yeni_urunler_sona_eklenir(self):
+        'merge yeni urunleri bu sepetin satirlarindan sonra, diger sepetteki sirayla ekler: sonuc a, c, b sirasinda olmali.'
+        cart = Cart()
+        cart.add_item('a', 1, Decimal('1.00'))
+        other = Cart()
+        other.add_item('c', 1, Decimal('3.00'))
+        other.add_item('b', 2, Decimal('2.00'))
+        other.add_item('a', 1, Decimal('1.00'))
+        cart.merge(other)
+        self.assertEqual(cart.items(), [('a', 2, Decimal('1.00')), ('c', 1, Decimal('3.00')), ('b', 2, Decimal('2.00'))])
+
+    def test_merge_fiyat_farki_valueerror_degismez(self):
+        'Ayni urunun birim fiyati iki sepette farkliysa merge ValueError firlatir ve bu sepet hic degismez.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('1.00'))
+        cart.add_item('muz', 1, Decimal('2.00'))
+        before_items = cart.items()
+        before_total = cart.total()
+        other = Cart()
+        other.add_item('ekmek', 1, Decimal('0.50'))
+        other.add_item('elma', 2, Decimal('1.00'))
+        other.add_item('muz', 1, Decimal('3.00'))
+        with self.assertRaises(ValueError):
+            cart.merge(other)
+        self.assertEqual(cart.items(), before_items)
+        self.assertEqual(cart.total(), before_total)
+
+    def test_merge_diger_sepet_degismez(self):
+        'merge diger sepeti hicbir durumda degistirmez: other items, total ve discount_percent ayni kalir.'
+        other = Cart()
+        other.add_item('elma', 2, Decimal('1.50'))
+        other.add_item('ekmek', 1, Decimal('2.25'))
+        other.apply_discount(10)
+        before_items = other.items()
+        before_total = other.total()
+        cart = Cart()
+        cart.merge(other)
+        self.assertEqual(other.items(), before_items)
+        self.assertEqual(other.total(), before_total)
+        self.assertEqual(other.discount_percent, Decimal('10'))
+
+    def test_merge_indirim_tasinmaz(self):
+        'merge diger sepetin indirimlerini almaz; bu sepet kendi indirimini korur: 100 (%10) + 100 (diger %50) toplam 180.00 olmali, discount_percent 10.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('100.00'))
+        cart.apply_discount(10)
+        other = Cart()
+        other.add_item('ekmek', 1, Decimal('100.00'))
+        other.apply_discount(50)
+        cart.merge(other)
+        self.assertEqual(cart.total(), Decimal('180.00'))
+        self.assertEqual(cart.discount_percent, Decimal('10'))
+
+    def test_merge_kendisiyle_adetleri_ikiler(self):
+        'self.merge(self) hata vermez; her satir kendisine eklenir: elma 2 -> 4, ekmek 1 -> 2 adet, total 10.50 olmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        cart.add_item('ekmek', 1, Decimal('2.25'))
+        cart.merge(cart)
+        self.assertEqual(cart.items(), [('elma', 4, Decimal('1.50')), ('ekmek', 2, Decimal('2.25'))])
+        self.assertEqual(cart.total(), Decimal('10.50'))
+
+    def test_merge_bosluklu_ad_ortak_sayilir(self):
+        'merge urun adlarini bastaki ve sondaki bosluklari atarak karsilastirir: elma 1 + bosluklu elma 2 tek satirda 3 adet olmali.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('1.00'))
+        other = Cart()
+        other.add_item('  elma  ', 2, Decimal('1.00'))
+        cart.merge(other)
+        self.assertEqual(cart.line_count, 1)
+        self.assertEqual(cart.items(), [('elma', 3, Decimal('1.00'))])
+
+
+class CartSummaryTests(unittest.TestCase):
+    def test_summary_anahtarlar(self):
+        'summary() sozlugunun anahtarlari tam olarak lines, subtotal, discount ve total olmali.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('1.00'))
+        self.assertEqual(set(cart.summary().keys()), {'lines', 'subtotal', 'discount', 'total'})
+
+    def test_summary_satirlar_sirali_ve_alanli(self):
+        'summary()[lines] satirlari sepet sirasinda, her biri name, quantity, unit_price ve amount alanli sozluk olmali.'
+        cart = Cart()
+        cart.add_item('a', 2, Decimal('1.50'))
+        cart.add_item('b', 1, Decimal('2.25'))
+        lines = cart.summary()['lines']
+        self.assertEqual(lines, [
+            {'name': 'a', 'quantity': 2, 'unit_price': Decimal('1.50'), 'amount': Decimal('3.00')},
+            {'name': 'b', 'quantity': 1, 'unit_price': Decimal('2.25'), 'amount': Decimal('2.25')},
+        ])
+
+    def test_summary_amount_yuvarlanmaz(self):
+        'Satir amount degeri adet x birim fiyattir ve yuvarlanmaz: 3 adet x 0.333 = Decimal(\'0.999\').'
+        cart = Cart()
+        cart.add_item('ust', 3, Decimal('0.333'))
+        self.assertEqual(cart.summary()['lines'][0]['amount'], Decimal('0.999'))
+
+    def test_summary_subtotal_yuvarlar(self):
+        'summary() subtotal indirimsiz toplamin 2 ondaliga yarim yukari yuvarlanmis hali olmali: 0.005 icin Decimal(\'0.01\').'
+        cart = Cart()
+        cart.add_item('a', 1, Decimal('0.005'))
+        self.assertEqual(cart.summary()['subtotal'], Decimal('0.01'))
+
+    def test_summary_total_ve_discount(self):
+        'summary() total total() ile ayni, discount subtotal - total olmali: 100.00 ve %15 indirimde total 85.00, discount 15.00.'
+        cart = Cart()
+        cart.add_item('elma', 1, Decimal('100.00'))
+        cart.apply_discount(15)
+        s = cart.summary()
+        self.assertEqual(s['subtotal'], Decimal('100.00'))
+        self.assertEqual(s['total'], cart.total())
+        self.assertEqual(s['total'], Decimal('85.00'))
+        self.assertEqual(s['discount'], Decimal('15.00'))
+        self.assertEqual(s['discount'], s['subtotal'] - s['total'])
+
+    def test_summary_para_degerleri_decimal(self):
+        'summary() para degerleri (unit_price, amount, subtotal, discount, total) Decimal, quantity int olmali.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        cart.apply_discount(10)
+        s = cart.summary()
+        line = s['lines'][0]
+        self.assertIsInstance(line['unit_price'], Decimal)
+        self.assertIsInstance(line['amount'], Decimal)
+        self.assertIsInstance(line['quantity'], int)
+        self.assertIsInstance(s['subtotal'], Decimal)
+        self.assertIsInstance(s['discount'], Decimal)
+        self.assertIsInstance(s['total'], Decimal)
+
+    def test_summary_bos_sepet(self):
+        'Bos sepetin summary() degeri: lines bos liste, subtotal, discount ve total Decimal 0 olmali.'
+        s = Cart().summary()
+        self.assertEqual(s['lines'], [])
+        self.assertEqual(s['subtotal'], Decimal('0'))
+        self.assertEqual(s['discount'], Decimal('0'))
+        self.assertEqual(s['total'], Decimal('0'))
+
+
 if __name__ == '__main__':
     unittest.main()
