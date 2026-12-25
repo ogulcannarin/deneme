@@ -117,6 +117,15 @@ def create_app(db_path: str = 'fleet.db') -> FastAPI:
         )
         return _public(rows)
 
+    @app.get('/brands/summary', summary='Per-brand count and price summary')
+    async def brands_summary():
+        return _public(service.brand_summary())
+
+    # Declared before the /vehicles/{vehicle_id} routes so the literal path is not captured by the integer parameter.
+    @app.get('/vehicles/price-drops', summary='Vehicles whose price dropped by at least min_percent')
+    async def vehicle_price_drops(min_percent: int = Query(default=10, ge=1, le=100)):
+        return _public(service.price_drops(min_percent=min_percent))
+
     @app.get('/vehicles/compare', summary='Compare 2 to 5 vehicles')
     async def compare_vehicles(ids: List[int] = Query(...)):
         return _public(service.compare(ids))
