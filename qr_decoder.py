@@ -2,7 +2,7 @@
 # Rows are listed top to bottom, columns left to right, 1 = dark, 0 = light.
 # The matrix may contain the symbol alone or the symbol surrounded by an
 # equal-width all-zero quiet zone on all four sides; the quiet zone is stripped.
-from typing import Sequence
+from typing import Any, Sequence
 
 _GF_EXP: list[int] = [0] * 512
 _GF_LOG: list[int] = [0] * 256
@@ -459,29 +459,29 @@ def _decode_alphanumeric(reader: _BitReader, count: int) -> str:
     return ''.join(parts)
 
 
-def _parse_stream(bits: list[int], version: int) -> str:
+def _parse_segments(bits: list[int], version: int) -> list[tuple[str, str]]:
     reader = _BitReader(bits)
-    parts: list[str] = []
+    segments: list[tuple[str, str]] = []
     while reader.remaining() >= 4:
         mode = reader.read(4)
         if mode == 0:
             break
         if mode == 1:
             count = reader.read(_count_bits(version, 1))
-            parts.append(_decode_numeric(reader, count))
+            segments.append(('numeric', _decode_numeric(reader, count)))
         elif mode == 2:
             count = reader.read(_count_bits(version, 2))
-            parts.append(_decode_alphanumeric(reader, count))
+            segments.append(('alphanumeric', _decode_alphanumeric(reader, count)))
         elif mode == 4:
             count = reader.read(_count_bits(version, 4))
             raw = bytes(reader.read(8) for _ in range(count))
-            parts.append(raw.decode('iso-8859-1'))
+            segments.append(('byte', raw.decode('iso-8859-1')))
         else:
             raise ValueError('unsupported mode indicator')
-    return ''.join(parts)
+    return segments
 
 
-def decode_matrix(matrix: Sequence[Sequence[int]]) -> str:
+def _decode_symbol(matrix: Sequence[Sequence[int]]) -> tuple[str, int, str, int, list[tuple[str, str]]]:
     n = _check_square(matrix)
     width = _quiet_zone_width(matrix, n)
     if width:
@@ -499,4 +499,22 @@ def decode_matrix(matrix: Sequence[Sequence[int]]) -> str:
     for byte in data:
         for shift in range(7, -1, -1):
             stream.append((byte >> shift) & 1)
-    return _parse_stream(stream, version)
+    segments = _parse_segments(stream, version)
+    text = ''.join(segment_text for _, segment_text in segments)
+    return text, version, level, mask, segments
+
+
+def decode_matrix(matrix: Sequence[Sequence[int]]) -> str:
+    text, _, _, _, _ = _decode_symbol(matrix)
+    return text
+
+
+def decode_info(matrix: Sequence[Sequence[int]]) -> dict[str, Any]:
+    text, version, level, mask, segments = _decode_symbol(matrix)
+    return {
+        'text': text,
+        'version': version,
+        'level': level,
+        'mask': mask,
+        'segments': [{'mode': mode, 'text': segment_text} for mode, segment_text in segments],
+    }
