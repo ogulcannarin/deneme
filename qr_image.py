@@ -484,3 +484,47 @@ def png_to_matrix(data: Union[bytes, bytearray, memoryview, str, os.PathLike]) -
     if matrix is None:
         raise ValueError('no valid QR symbol found')
     return matrix
+
+
+def _png_chunk(name: bytes, body: bytes) -> bytes:
+    crc = zlib.crc32(name + body) & 0xFFFFFFFF
+    return struct.pack('>I', len(body)) + name + body + struct.pack('>I', crc)
+
+
+def matrix_to_png(matrix: Sequence[Sequence[int]], scale: int = 4, border: int = 4) -> bytes:
+    if type(scale) is not int or scale < 1:
+        raise ValueError('scale must be an integer >= 1')
+    if type(border) is not int or border < 0:
+        raise ValueError('border must be an integer >= 0')
+    if not isinstance(matrix, (list, tuple)) or len(matrix) == 0:
+        raise ValueError('matrix must be a non-empty square list')
+    n = len(matrix)
+    for row in matrix:
+        if not isinstance(row, (list, tuple)) or len(row) != n:
+            raise ValueError('matrix must be square')
+        for v in row:
+            if type(v) is not int or v not in (0, 1):
+                raise ValueError('matrix values must be 0 or 1')
+
+    total = n + 2 * border
+    size = total * scale
+    raw = bytearray()
+    for r in range(total):
+        modules = bytearray([255]) * total
+        if border <= r < border + n:
+            source = matrix[r - border]
+            for c in range(n):
+                if source[c] == 1:
+                    modules[border + c] = 0
+        line = bytearray(1)
+        for v in modules:
+            line += bytes([v]) * scale
+        raw += line * scale
+
+    ihdr = struct.pack('>IIBBBBB', size, size, 8, 0, 0, 0, 0)
+    return (
+        _PNG_SIGNATURE
+        + _png_chunk(b'IHDR', ihdr)
+        + _png_chunk(b'IDAT', zlib.compress(bytes(raw)))
+        + _png_chunk(b'IEND', b'')
+    )
