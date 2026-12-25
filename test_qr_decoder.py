@@ -1,5 +1,5 @@
 import unittest
-from qr_decoder import decode_matrix
+from qr_decoder import decode_matrix, decode_info
 
 _EXP = [0] * 512
 _LOG = [0] * 256
@@ -461,6 +461,91 @@ class QrDecoderAcceptanceTests(unittest.TestCase):
         inner = [[1] * 23 for _ in range(23)]
         with self.assertRaises(ValueError):
             decode_matrix(_frame(inner, 1))
+
+
+class QrDecodeInfoTests(unittest.TestCase):
+
+    def test_info_anahtarlar(self):
+        'decode_info bir dict dondurur; anahtarlari tam olarak text, version, level, mask ve segments, segments de bir liste.'
+        info = decode_info(build_symbol([('alnum', 'AC-42')], 1, 'L'))
+        self.assertIsInstance(info, dict)
+        self.assertEqual(set(info.keys()), {'text', 'version', 'level', 'mask', 'segments'})
+        self.assertIsInstance(info['segments'], list)
+
+    def test_info_metin_ayni(self):
+        'decode_info["text"] decode_matrix ile ayni metindir: v1-M sayisal 2024 icin ikisi de 2024 doner.'
+        m = build_symbol([('num', '2024')], 1, 'M')
+        self.assertEqual(decode_info(m)['text'], decode_matrix(m))
+        self.assertEqual(decode_info(m)['text'], '2024')
+
+    def test_info_surum(self):
+        'version sembol surumudur (int): v1 icin 1, v2 icin 2 ve v40 icin 40 doner.'
+        cases = ((1, [('num', '1')]), (2, [('num', '1')]), (40, [('byte', b'A')]))
+        for version, parts in cases:
+            with self.subTest(version=version):
+                info = decode_info(build_symbol(parts, version, 'L'))
+                self.assertIsInstance(info['version'], int)
+                self.assertEqual(info['version'], version)
+
+    def test_info_seviye(self):
+        'level hata duzeltme seviyesidir: L, M, Q ve H icin ayri ayri "L", "M", "Q" ve "H" doner.'
+        for level in 'LMQH':
+            with self.subTest(level=level):
+                info = decode_info(build_symbol([('num', '2024')], 1, level))
+                self.assertEqual(info['level'], level)
+
+    def test_info_maske(self):
+        'mask 0-7 arasi maske numarasidir: her maske ile uretilen sembol icin decode_info ayni numarayi verir.'
+        for mask in range(8):
+            with self.subTest(mask=mask):
+                info = decode_info(build_symbol([('alnum', 'AC-42')], 1, 'L', mask))
+                self.assertIsInstance(info['mask'], int)
+                self.assertEqual(info['mask'], mask)
+
+    def test_info_segmentler_sirali(self):
+        'segments koddaki sirayla {"mode", "text"} sozlukleri doner: sayisal 123, alfanumerik AB, bayt x.'
+        parts = [('num', '123'), ('alnum', 'AB'), ('byte', b'x')]
+        info = decode_info(build_symbol(parts, 2, 'M'))
+        self.assertEqual(info['segments'], [
+            {'mode': 'numeric', 'text': '123'},
+            {'mode': 'alphanumeric', 'text': 'AB'},
+            {'mode': 'byte', 'text': 'x'},
+        ])
+
+    def test_info_segment_birlesimi(self):
+        'Segment metinleri sirayla birlestirilince decode_matrix metni olusur: 123ABx icin 123, AB ve x ayri ayri doner.'
+        parts = [('num', '123'), ('alnum', 'AB'), ('byte', b'x')]
+        m = build_symbol(parts, 2, 'M')
+        info = decode_info(m)
+        texts = [seg['text'] for seg in info['segments']]
+        self.assertEqual(texts, ['123', 'AB', 'x'])
+        self.assertEqual(''.join(texts), decode_matrix(m))
+
+    def test_info_segment_yok(self):
+        'Kodda hic veri segmenti yoksa segments bos liste ve text bos metin olur.'
+        info = decode_info(build_symbol([], 1, 'L'))
+        self.assertEqual(info['segments'], [])
+        self.assertEqual(info['text'], '')
+
+    def test_info_gecersiz_girdi(self):
+        'decode_info, decode_matrix ile ayni gecersiz girdilerde ValueError verir: bos matris, 17, 20 ve 181 kenarli matrisler, kare olmayan matris.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        bad = [
+            [],
+            [[0] * 17 for _ in range(17)],
+            [[0] * 20 for _ in range(20)],
+            [[0] * 181 for _ in range(181)],
+            [row[:-1] for row in m],
+        ]
+        for matrix in bad:
+            with self.subTest(size=len(matrix)):
+                with self.assertRaises(ValueError):
+                    decode_info(matrix)
+
+    def test_info_cerceve_kabul(self):
+        'decode_info genislik 2 sessiz bolge cercevesini kabul eder ve icerideki AC-42 sembolunu AC-42 olarak cozer.'
+        m = build_symbol([('alnum', 'AC-42')], 1, 'L')
+        self.assertEqual(decode_info(_frame(m, 2))['text'], 'AC-42')
 
 
 if __name__ == '__main__':
