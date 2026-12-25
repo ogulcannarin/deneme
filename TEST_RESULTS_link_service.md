@@ -2,13 +2,22 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_link_service.py`, the acceptance suite the task owner approved before any code was written (ts78337e1adfd5).
+- Tests: `test_link_service.py`, the acceptance suite the task owner approved before any code was written (ts232809291e5a).
 - Run: docker sandbox, `python -m unittest -v test_link_service.py`.
-- Result: 63 passed, 0 failed.
+- Result: 87 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
+| test_api_410_does_not_count | passed |
+| test_api_get_exhausted_410 | passed |
+| test_api_get_last_allowed_302 | passed |
+| test_api_post_invalid_max_hits_400 | passed |
+| test_api_post_max_hits_201 | passed |
+| test_api_post_max_hits_null_is_unlimited | passed |
+| test_api_reset_renews_allowance | passed |
+| test_api_stats_remaining_for_limited | passed |
+| test_api_stats_unlimited_keys_unchanged | passed |
 | test_auto_code_sequence | passed |
 | test_auto_code_skips_used | passed |
 | test_code_digits_accepted | passed |
@@ -20,16 +29,27 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_code_uppercase_rejected | passed |
 | test_delete_200_returns_deleted_code | passed |
 | test_delete_removes_code | passed |
+| test_delete_then_unlimited_recreate | passed |
 | test_delete_unknown_404 | passed |
 | test_delete_unknown_keyerror | passed |
 | test_duplicate_code_rejected | passed |
 | test_error_body_has_error_text | passed |
+| test_exhausted_resolve_does_not_count | passed |
 | test_get_redirects_and_counts_hit | passed |
 | test_get_unknown_404 | passed |
 | test_hits_starts_at_zero_and_is_read_only | passed |
 | test_hits_unknown_keyerror | passed |
 | test_http_url_accepted | passed |
 | test_https_url_accepted | passed |
+| test_limited_link_opens_exactly_max_hits | passed |
+| test_linkexhausted_is_exception_class | passed |
+| test_max_hits_applies_per_code | passed |
+| test_max_hits_invalid_creates_no_link | passed |
+| test_max_hits_invalid_rejected | passed |
+| test_max_hits_none_is_unlimited | passed |
+| test_max_hits_omitted_is_unlimited | passed |
+| test_max_hits_one_allows_single_open | passed |
+| test_max_hits_positive_int_accepted | passed |
 | test_method_case_sensitive_404 | passed |
 | test_patch_invalid_url_400 | passed |
 | test_patch_keeps_hits | passed |
@@ -44,7 +64,11 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_post_no_body_400 | passed |
 | test_post_valid_returns_201 | passed |
 | test_post_with_code_returns_201_and_code | passed |
+| test_remaining_counts_down | passed |
+| test_remaining_does_not_change_hits | passed |
+| test_remaining_unknown_keyerror | passed |
 | test_reset_hits_leaves_other_codes | passed |
+| test_reset_hits_renews_allowance | passed |
 | test_reset_hits_returns_previous_and_zeroes | passed |
 | test_reset_hits_unknown_keyerror | passed |
 | test_reset_hits_zero_count_returns_zero | passed |

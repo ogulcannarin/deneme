@@ -1,6 +1,6 @@
 import unittest
 
-from link_service import LinkService
+from link_service import LinkService, LinkExhausted
 from link_api import handle
 
 URL = "https://example.com/a"
@@ -162,7 +162,7 @@ class ApiPostTests(unittest.TestCase):
         self.assertEqual((status, body), (201, {"code": "mycode"}))
 
     def test_post_missing_url_400(self):
-        """url alanı eksikse POST 400 döndürür."""
+        """url alanı eksikse POST handle (status, body) demetinde 400 döndürür."""
         s = LinkService()
         status, body = handle(s, "POST", "/links", {})
         self.assertEqual(status, 400)
@@ -174,19 +174,19 @@ class ApiPostTests(unittest.TestCase):
         self.assertEqual(status, 400)
 
     def test_post_invalid_url_400(self):
-        """http:// veya https:// olmayan url ile POST 400 döndürür."""
+        """http:// veya https:// olmayan url ile POST handle (status, body) demetinde 400 döndürür."""
         s = LinkService()
         status, body = handle(s, "POST", "/links", {"url": "example.com"})
         self.assertEqual(status, 400)
 
     def test_post_invalid_code_400(self):
-        """Geçersiz biçimde code ile POST 400 döndürür."""
+        """Geçersiz biçimde code ile POST handle (status, body) demetinde 400 döndürür."""
         s = LinkService()
         status, body = handle(s, "POST", "/links", {"url": URL, "code": "ab"})
         self.assertEqual(status, 400)
 
     def test_post_duplicate_code_400(self):
-        """Kullanımda olan code ile POST 400 döndürür ve hata gövdesi {\"error\": metin} biçimindedir."""
+        """Kullanımda olan code ile POST handle (status, body) demetinde 400 döndürür ve hata gövdesi {\"error\": metin} biçimindedir."""
         s = LinkService()
         self.assertEqual(handle(s, "POST", "/links", {"url": URL, "code": "abc"})[0], 201)
         status, body = handle(s, "POST", "/links", {"url": URL2, "code": "abc"})
@@ -419,14 +419,14 @@ class TopTests(unittest.TestCase):
 
 class ApiPatchTests(unittest.TestCase):
     def test_patch_updates_link(self):
-        """PATCH /links/<kod> geçerli gövdeyle 200 ve {'code': kod, 'url': yeni adres} döndürür; adres değişir."""
+        """PATCH /links/<kod> geçerli gövdeyle handle (status, body) demetini (200, {'code': kod, 'url': yeni adres}) olarak döndürür; adres değişir."""
         s = LinkService()
         s.shorten(URL, 'abc')
         self.assertEqual(handle(s, 'PATCH', '/links/abc', {'url': URL2}), (200, {'code': 'abc', 'url': URL2}))
         self.assertEqual(s.get_url('abc'), URL2)
 
     def test_patch_keeps_hits(self):
-        """PATCH tıklanma sayısını değiştirmez."""
+        """PATCH handle (status, body) demetini döndürür ve tıklanma sayısını değiştirmez."""
         s = LinkService()
         s.shorten(URL, 'abc')
         handle(s, 'GET', '/links/abc')
@@ -435,7 +435,7 @@ class ApiPatchTests(unittest.TestCase):
         self.assertEqual(body['hits'], 1)
 
     def test_patch_unknown_404_before_body(self):
-        """Olmayan kod PATCH 404 verir; gövde kontrol edilmeden önce denetlenir (gövde yok ya da geçersiz olsa da)."""
+        """Handle (status, body) demetini döndürür; olmayan kod PATCH 404 verir; gövde kontrol edilmeden önce denetlenir (gövde yok ya da geçersiz olsa da)."""
         s = LinkService()
         status, body = handle(s, 'PATCH', '/links/nope', None)
         self.assertEqual(status, 404)
@@ -444,7 +444,7 @@ class ApiPatchTests(unittest.TestCase):
         self.assertIn('error', body)
 
     def test_patch_non_object_body_400(self):
-        """Gövde sözlük değilse PATCH 400 ve {'error': metin} döndürür."""
+        """Gövde sözlük değilse PATCH handle (status, body) demetinde 400 ve {'error': metin} döndürür."""
         s = LinkService()
         s.shorten(URL, 'abc')
         for body in [None, [URL2]]:
@@ -455,7 +455,7 @@ class ApiPatchTests(unittest.TestCase):
                 self.assertTrue(len(resp['error']) > 0)
 
     def test_patch_missing_url_400(self):
-        """url alanı yoksa PATCH 400 döndürür ve adres değişmez."""
+        """url alanı yoksa PATCH handle (status, body) demetinde 400 döndürür ve adres değişmez."""
         s = LinkService()
         s.shorten(URL, 'abc')
         status, resp = handle(s, 'PATCH', '/links/abc', {'link': URL2})
@@ -463,7 +463,7 @@ class ApiPatchTests(unittest.TestCase):
         self.assertEqual(s.get_url('abc'), URL)
 
     def test_patch_invalid_url_400(self):
-        """http:// veya https:// olmayan ya da metin olmayan url ile PATCH 400 döndürür; adres değişmez."""
+        """http:// veya https:// olmayan ya da metin olmayan url ile PATCH handle (status, body) demetinde 400 döndürür; adres değişmez."""
         s = LinkService()
         s.shorten(URL, 'abc')
         for bad in ['example.com', 5]:
@@ -510,6 +510,226 @@ class ApiResetTests(unittest.TestCase):
                 status, resp = handle(s, method, '/links/abc/reset')
                 self.assertEqual(status, 404)
         self.assertEqual(s.hits('abc'), 1)
+
+
+class MaxHitsTests(unittest.TestCase):
+    def test_max_hits_positive_int_accepted(self):
+        "shorten(url, 'abc', max_hits=1) ve shorten(url2, 'def', max_hits=5) kodu ('abc', 'def') döndürür; remaining('def') 5 verir. Pozitif tam sayılar (1 dahil) kabul edilir."
+        s = LinkService()
+        self.assertEqual(s.shorten(URL, 'abc', max_hits=1), 'abc')
+        self.assertEqual(s.shorten(URL2, 'def', max_hits=5), 'def')
+        self.assertEqual(s.remaining('def'), 5)
+
+    def test_max_hits_invalid_rejected(self):
+        """max_hits pozitif tam sayı değilse (0, -1, '3', 1.5, True, False) shorten ValueError verir."""
+        s = LinkService()
+        for bad in [0, -1, '3', 1.5, True, False]:
+            with self.subTest(max_hits=bad):
+                with self.assertRaises(ValueError):
+                    s.shorten(URL, 'abc', max_hits=bad)
+
+    def test_max_hits_invalid_creates_no_link(self):
+        "shorten(url, 'abc', max_hits=0) ValueError verir ve 'abc' kodunu oluşturmaz; sonra shorten(url, 'abc') 'abc' döndürür ve remaining('abc') None olur."
+        s = LinkService()
+        with self.assertRaises(ValueError):
+            s.shorten(URL, 'abc', max_hits=0)
+        self.assertEqual(s.shorten(URL, 'abc'), 'abc')
+        self.assertIsNone(s.remaining('abc'))
+
+    def test_max_hits_none_is_unlimited(self):
+        """max_hits None verilirse bağlantı sınırsızdır: remaining None döndürür ve birçok kez açılır."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=None)
+        self.assertIsNone(s.remaining('abc'))
+        for _ in range(5):
+            self.assertEqual(s.resolve('abc'), URL)
+        self.assertEqual(s.hits('abc'), 5)
+
+    def test_max_hits_omitted_is_unlimited(self):
+        """max_hits hiç verilmezse bağlantı sınırsızdır: remaining None döndürür ve birçok kez açılır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertIsNone(s.remaining('abc'))
+        for _ in range(5):
+            self.assertEqual(s.resolve('abc'), URL)
+        self.assertEqual(s.hits('abc'), 5)
+
+    def test_limited_link_opens_exactly_max_hits(self):
+        """max_hits=3 olan bağlantı tam 3 kez açılır; 4. resolve LinkExhausted verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=3)
+        for _ in range(3):
+            self.assertEqual(s.resolve('abc'), URL)
+        with self.assertRaises(LinkExhausted):
+            s.resolve('abc')
+
+    def test_max_hits_one_allows_single_open(self):
+        """max_hits=1 bağlantı bir kez açılır; ikinci resolve LinkExhausted verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        self.assertEqual(s.resolve('abc'), URL)
+        with self.assertRaises(LinkExhausted):
+            s.resolve('abc')
+
+    def test_exhausted_resolve_does_not_count(self):
+        """Hakkı biten bağlantıda resolve LinkExhausted verir ve tıklanma sayısını artırmaz; sayı max_hits'te kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=2)
+        s.resolve('abc')
+        s.resolve('abc')
+        for _ in range(2):
+            with self.assertRaises(LinkExhausted):
+                s.resolve('abc')
+        self.assertEqual(s.hits('abc'), 2)
+
+    def test_linkexhausted_is_exception_class(self):
+        """LinkExhausted, Exception'ın kendisi olmayan ve Exception'dan türeyen bir sınıftır."""
+        self.assertNotIn(LinkExhausted, (Exception, BaseException))
+        self.assertTrue(issubclass(LinkExhausted, Exception))
+
+    def test_remaining_counts_down(self):
+        """remaining kalan hakkı verir: max_hits=3 için 3, bir açılıştan sonra 2, üç açılıştan sonra 0."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=3)
+        self.assertEqual(s.remaining('abc'), 3)
+        s.resolve('abc')
+        self.assertEqual(s.remaining('abc'), 2)
+        s.resolve('abc')
+        s.resolve('abc')
+        self.assertEqual(s.remaining('abc'), 0)
+
+    def test_remaining_unknown_keyerror(self):
+        """Bilinmeyen kod için remaining KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.remaining('nope')
+
+    def test_remaining_does_not_change_hits(self):
+        """remaining tıklanma sayısını değiştirmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=3)
+        s.remaining('abc')
+        s.remaining('abc')
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_reset_hits_renews_allowance(self):
+        """reset_hits hakkı yeniler: max_hits=2 bağlantı tükendikten sonra sıfırlanınca yeniden 2 kez açılır."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=2)
+        s.resolve('abc')
+        s.resolve('abc')
+        with self.assertRaises(LinkExhausted):
+            s.resolve('abc')
+        s.reset_hits('abc')
+        self.assertEqual(s.remaining('abc'), 2)
+        self.assertEqual(s.resolve('abc'), URL)
+        self.assertEqual(s.resolve('abc'), URL)
+        with self.assertRaises(LinkExhausted):
+            s.resolve('abc')
+
+    def test_delete_then_unlimited_recreate(self):
+        """Silinen kod sınırsız olarak yeniden oluşturulursa eski sınır taşınmaz: remaining None ve birçok açılış."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        s.resolve('abc')
+        s.delete('abc')
+        s.shorten(URL2, 'abc')
+        self.assertIsNone(s.remaining('abc'))
+        for _ in range(3):
+            self.assertEqual(s.resolve('abc'), URL2)
+
+    def test_max_hits_applies_per_code(self):
+        """Sınırlı bir kod, aynı serviste duran sınırsız kodları etkilemez."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        s.shorten(URL2, 'def')
+        s.resolve('abc')
+        self.assertEqual(s.resolve('def'), URL2)
+        self.assertEqual(s.resolve('def'), URL2)
+        self.assertIsNone(s.remaining('def'))
+
+
+class MaxHitsApiTests(unittest.TestCase):
+    def test_api_post_max_hits_201(self):
+        """POST /links max_hits=2 ile 201 ve {'code': kod} döndürür; kalan hak 2 olur."""
+        s = LinkService()
+        status, body = handle(s, 'POST', '/links', {'url': URL, 'code': 'abc', 'max_hits': 2})
+        self.assertEqual((status, body), (201, {'code': 'abc'}))
+        self.assertEqual(s.remaining('abc'), 2)
+
+    def test_api_post_max_hits_null_is_unlimited(self):
+        """POST /links gövdesinde max_hits null ise alan verilmemiş sayılır: 201 döner ve bağlantı sınırsızdır."""
+        s = LinkService()
+        status, body = handle(s, 'POST', '/links', {'url': URL, 'code': 'abc', 'max_hits': None})
+        self.assertEqual((status, body), (201, {'code': 'abc'}))
+        self.assertIsNone(s.remaining('abc'))
+
+    def test_api_post_invalid_max_hits_400(self):
+        """POST /links geçersiz max_hits ile 400 ve boş olmayan 'error' metni döndürür; bağlantı oluşmaz."""
+        s = LinkService()
+        for bad in [0, -1, '3', True, 1.5]:
+            with self.subTest(max_hits=bad):
+                status, body = handle(s, 'POST', '/links', {'url': URL, 'code': 'abc', 'max_hits': bad})
+                self.assertEqual(status, 400)
+                self.assertEqual(set(body.keys()), {'error'})
+                self.assertTrue(len(body['error']) > 0)
+        self.assertEqual(handle(s, 'GET', '/links/abc')[0], 404)
+
+    def test_api_get_last_allowed_302(self):
+        """max_hits=1 bağlantıda ilk GET /links/<kod> 302 ve {'location': adres} döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (302, {'location': URL}))
+
+    def test_api_get_exhausted_410(self):
+        """Hakkı biten bağlantıda GET /links/<kod> 410 döndürür; gövde yalnız boş olmayan 'error' metnidir."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        handle(s, 'GET', '/links/abc')
+        status, body = handle(s, 'GET', '/links/abc')
+        self.assertEqual(status, 410)
+        self.assertEqual(set(body.keys()), {'error'})
+        self.assertIsInstance(body['error'], str)
+        self.assertTrue(len(body['error']) > 0)
+
+    def test_api_410_does_not_count(self):
+        """410 yanıtı tıklanma sayısını artırmaz; stats hits max_hits değerinde kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'GET', '/links/abc')
+        status, body = handle(s, 'GET', '/links/abc/stats')
+        self.assertEqual(body['hits'], 1)
+
+    def test_api_stats_remaining_for_limited(self):
+        """Sınırlı bağlantının stats yanıtı code, url, hits ve remaining alanlarını içerir; remaining kalan hakkı verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=2)
+        handle(s, 'GET', '/links/abc')
+        status, body = handle(s, 'GET', '/links/abc/stats')
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {'code': 'abc', 'url': URL, 'hits': 1, 'remaining': 1})
+        handle(s, 'GET', '/links/abc')
+        status, body = handle(s, 'GET', '/links/abc/stats')
+        self.assertEqual(body['remaining'], 0)
+
+    def test_api_stats_unlimited_keys_unchanged(self):
+        """Sınırsız bağlantının stats yanıtı tam olarak code, url, hits anahtarlarını içerir; remaining yoktur."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        status, body = handle(s, 'GET', '/links/abc/stats')
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body.keys()), {'code', 'url', 'hits'})
+
+    def test_api_reset_renews_allowance(self):
+        """POST /links/<kod>/reset sonrası tükenmiş bağlantı yeniden açılabilir: GET 302 döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        handle(s, 'GET', '/links/abc')
+        self.assertEqual(handle(s, 'GET', '/links/abc')[0], 410)
+        self.assertEqual(handle(s, 'POST', '/links/abc/reset')[0], 200)
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (302, {'location': URL}))
 
 
 if __name__ == "__main__":
