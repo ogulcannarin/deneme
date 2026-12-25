@@ -1,5 +1,5 @@
 import unittest
-from qr_image import png_to_matrix
+from qr_image import png_to_matrix, matrix_to_png
 
 _SIG = bytes([137, 80, 78, 71, 13, 10, 26, 10])
 _PAL4 = [(255, 0, 0), (255, 255, 255), (0, 0, 0), (255, 255, 0)]
@@ -368,6 +368,98 @@ class QrImageTests(unittest.TestCase):
         '''Dosya olmayan, PNG metni içeren bir str girdi ValueError verir.'''
         with self.assertRaises(ValueError):
             png_to_matrix('PNG text that is not a file name')
+
+
+class MatrixToPngTests(unittest.TestCase):
+    def test_matrix_to_png_returns_png_file_bytes(self):
+        '''matrix_to_png bayt (bytes) türünde, PNG imzasıyla başlayan bir dosya içeriği döndürür.'''
+        png = matrix_to_png(_symbol(21))
+        self.assertIsInstance(png, bytes)
+        self.assertEqual(png[:8], _SIG)
+
+    def test_image_size_is_matrix_plus_border_times_scale(self):
+        '''Genişlik ve yükseklik (matris boyu + 2 x border) x scale pikseldir: (21,3,2)->75, (1,5,0)->5, (10,2,3)->32.'''
+        cases = ((21, 3, 2, 75), (1, 5, 0, 5), (10, 2, 3, 32))
+        for n, scale, border, size in cases:
+            with self.subTest(n=n, scale=scale, border=border):
+                png = matrix_to_png(_symbol(n), scale=scale, border=border)
+                self.assertEqual(int.from_bytes(png[16:20], 'big'), size)
+                self.assertEqual(int.from_bytes(png[20:24], 'big'), size)
+
+    def test_default_scale_4_and_border_4(self):
+        '''Varsayılan scale 4 ve border 4'tür: 21 modüllük matris için görüntü 116x116 piksel olur.'''
+        png = matrix_to_png(_symbol(21))
+        self.assertEqual(int.from_bytes(png[16:20], 'big'), 116)
+        self.assertEqual(int.from_bytes(png[20:24], 'big'), 116)
+
+    def test_scale_1_and_border_0_are_accepted(self):
+        '''scale 1 ve border 0 kabul edilir: 3x3 sıfır matrisi 3x3 piksel PNG olur.'''
+        png = matrix_to_png([[0, 0, 0], [0, 0, 0], [0, 0, 0]], scale=1, border=0)
+        self.assertEqual(png[:8], _SIG)
+        self.assertEqual(int.from_bytes(png[16:20], 'big'), 3)
+        self.assertEqual(int.from_bytes(png[20:24], 'big'), 3)
+
+    def test_any_square_matrix_is_drawn(self):
+        '''Geçerli QR olmayan kare matrisler (1x1, 4x4 sıfır, 4x4 bir, 33x33) da çizilir; boyut (n + 2 x border) x scale olur.'''
+        cases = ([[1]], [[0] * 4 for _ in range(4)], [[1] * 4 for _ in range(4)], _symbol(33))
+        for m in cases:
+            n = len(m)
+            with self.subTest(n=n):
+                png = matrix_to_png(m, scale=2, border=1)
+                self.assertEqual(png[:8], _SIG)
+                self.assertEqual(int.from_bytes(png[16:20], 'big'), (n + 2) * 2)
+                self.assertEqual(int.from_bytes(png[20:24], 'big'), (n + 2) * 2)
+
+    def test_valid_qr_round_trip_default_settings(self):
+        '''Geçerli QR sembolü varsayılan scale ve border ile çizilip png_to_matrix'e verilince aynı matris döner; koyu modül 1, açık modül 0.'''
+        for n in (21, 25, 29):
+            with self.subTest(n=n):
+                self.assertEqual(png_to_matrix(matrix_to_png(_symbol(n))), _symbol(n))
+
+    def test_round_trip_with_other_scale_and_border(self):
+        '''Geçerli QR sembolü scale 2 ve border 1, ayrıca scale 5 ve border 4 ile çizilip çözülünce aynı matrisi verir.'''
+        m = _symbol(21)
+        self.assertEqual(png_to_matrix(matrix_to_png(m, scale=2, border=1)), m)
+        self.assertEqual(png_to_matrix(matrix_to_png(m, scale=5, border=4)), m)
+
+    def test_input_matrix_is_not_modified(self):
+        '''matrix_to_png girdi matrisini değiştirmez: çağrıdan önceki ve sonraki içerik aynıdır.'''
+        m = _symbol(21)
+        before = [list(row) for row in m]
+        matrix_to_png(m)
+        self.assertEqual(m, before)
+
+    def test_empty_matrix_raises_valueerror(self):
+        '''Boş matris ([]) ValueError verir.'''
+        with self.assertRaises(ValueError):
+            matrix_to_png([])
+
+    def test_non_square_matrix_raises_valueerror(self):
+        '''Kare olmayan matris (3 satır, her satır 2 sütun; ya da 1 satır, 2 sütun) ValueError verir.'''
+        with self.assertRaises(ValueError):
+            matrix_to_png([[0, 1], [1, 0], [0, 0]])
+        with self.assertRaises(ValueError):
+            matrix_to_png([[1, 0]])
+
+    def test_value_other_than_0_1_raises_valueerror(self):
+        '''0 ve 1 dışında değer içeren matris (2 ya da -1) ValueError verir.'''
+        with self.assertRaises(ValueError):
+            matrix_to_png([[1, 2], [0, 1]])
+        with self.assertRaises(ValueError):
+            matrix_to_png([[1, -1], [0, 0]])
+
+    def test_scale_below_1_raises_valueerror(self):
+        '''scale 1'den küçükse (0 ve -1) ValueError verilir.'''
+        m = _symbol(21)
+        for scale in (0, -1):
+            with self.subTest(scale=scale):
+                with self.assertRaises(ValueError):
+                    matrix_to_png(m, scale=scale)
+
+    def test_border_below_0_raises_valueerror(self):
+        '''border 0'dan küçükse (-1) ValueError verilir.'''
+        with self.assertRaises(ValueError):
+            matrix_to_png(_symbol(21), border=-1)
 
 
 if __name__ == '__main__':
