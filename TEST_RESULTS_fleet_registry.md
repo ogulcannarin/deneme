@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_fleet.py`, the acceptance suite the task owner approved before any code was written (tsc9e94bf888f5).
+- Tests: `test_fleet.py`, the acceptance suite the task owner approved before any code was written (ts421ce542a88d).
 - Run: docker sandbox, `python -m unittest -v test_fleet.py`.
-- Result: 50 passed, 0 failed.
+- Result: 61 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -48,6 +48,10 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_rest_restore_missing_or_active_gives_404 | passed |
 | test_rest_restore_returns_200_with_vehicle | passed |
 | test_rest_sort_parameter | passed |
+| test_rest_summary_empty_average_is_null | passed |
+| test_rest_summary_excludes_deleted | passed |
+| test_rest_summary_returns_200_with_json_object | passed |
+| test_rest_summary_route_not_captured_by_vehicle_id | passed |
 | test_rest_valuation_endpoint_returns_non_negative_value | passed |
 | test_restore_keeps_price_history | passed |
 | test_restore_makes_vehicle_visible_again | passed |
@@ -57,6 +61,13 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_sort_ascending_by_each_field | passed |
 | test_sort_descending_with_minus_prefix | passed |
 | test_sort_ties_keep_smaller_id_first | passed |
+| test_summary_all_deleted_is_empty_and_restore_counts_again | passed |
+| test_summary_brand_is_case_sensitive | passed |
+| test_summary_count_matches_list_and_brand_counts_add_up | passed |
+| test_summary_counts_brands_and_exact_average | passed |
+| test_summary_empty_inventory | passed |
+| test_summary_excludes_soft_deleted | passed |
+| test_summary_multiple_vehicles_same_brand | passed |
 | test_update_partial_keeps_other_fields | passed |
 | test_zero_bound_accepted_negative_rejected | passed |
 
