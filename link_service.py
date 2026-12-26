@@ -4,10 +4,20 @@ _ALLOWED_CODE_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789")
 _URL_PREFIXES = ("http://", "https://")
 
 
+class LinkExhausted(Exception):
+    """Raised when a limited link has no remaining hits."""
+
+
 def _is_valid_code(code: str) -> bool:
     if not 3 <= len(code) <= 12:
         return False
     return all(char in _ALLOWED_CODE_CHARS for char in code)
+
+
+def _validate_max_hits(max_hits: object) -> int:
+    if isinstance(max_hits, bool) or not isinstance(max_hits, int) or max_hits < 1:
+        raise ValueError("max_hits must be a positive integer")
+    return max_hits
 
 
 class LinkService:
@@ -16,10 +26,19 @@ class LinkService:
     def __init__(self) -> None:
         self._urls: dict[str, str] = {}
         self._hits: dict[str, int] = {}
+        self._limits: dict[str, int] = {}
 
-    def shorten(self, url: str, code: Optional[str] = None) -> str:
+    def shorten(
+        self,
+        url: str,
+        code: Optional[str] = None,
+        max_hits: Optional[int] = None,
+    ) -> str:
         if not isinstance(url, str) or not url.startswith(_URL_PREFIXES):
             raise ValueError("url must start with http:// or https://")
+        limit: Optional[int] = None
+        if max_hits is not None:
+            limit = _validate_max_hits(max_hits)
         if code is None:
             chosen = self._next_auto_code()
         else:
@@ -30,6 +49,10 @@ class LinkService:
             chosen = code
         self._urls[chosen] = url
         self._hits[chosen] = 0
+        if limit is None:
+            self._limits.pop(chosen, None)
+        else:
+            self._limits[chosen] = limit
         return chosen
 
     def _next_auto_code(self) -> str:
@@ -45,9 +68,22 @@ class LinkService:
         return self._urls[code]
 
     def resolve(self, code: str) -> str:
+        """Return the URL and count a hit; limited links raise LinkExhausted when used up."""
         url = self.get_url(code)
+        limit = self._limits.get(code)
+        if limit is not None and self._hits[code] >= limit:
+            raise LinkExhausted("link has no remaining hits")
         self._hits[code] += 1
         return url
+
+    def remaining(self, code: str) -> Optional[int]:
+        """Return the remaining hit allowance, or None for an unlimited link."""
+        if not isinstance(code, str) or code not in self._urls:
+            raise KeyError(code)
+        limit = self._limits.get(code)
+        if limit is None:
+            return None
+        return max(limit - self._hits[code], 0)
 
     def hits(self, code: str) -> int:
         if not isinstance(code, str) or code not in self._hits:
@@ -59,6 +95,7 @@ class LinkService:
             raise KeyError(code)
         del self._urls[code]
         del self._hits[code]
+        self._limits.pop(code, None)
 
     def update_url(self, code: str, url: str) -> None:
         """Point an existing code to a new URL; hits are left unchanged."""
