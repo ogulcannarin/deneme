@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_feature.py`, the acceptance suite the task owner approved before any code was written (ts7e1ee44f13ee).
+- Tests: `test_feature.py`, the acceptance suite the task owner approved before any code was written (tsb193674d3661).
 - Run: docker sandbox, `python -m unittest -v test_feature.py`.
-- Result: 45 passed, 0 failed.
+- Result: 56 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -17,9 +17,19 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_eksi_adet_valueerror | passed |
 | test_eksi_fiyat_valueerror | passed |
 | test_gecersiz_indirim_mevcutu_degistirmez | passed |
+| test_grand_total_esik_ustunde_urun_toplami | passed |
+| test_grand_total_iki_basamaga_yuvarlanir | passed |
+| test_grand_total_urun_arti_kargo | passed |
 | test_indirim_siniri_0_ve_100_kabul | passed |
 | test_indirim_siniri_disi_valueerror | passed |
 | test_indirim_yok_yuzde_none | passed |
+| test_kargo_esik_altinda_ucret_alinir | passed |
+| test_kargo_esik_esitinde_ucret_alinir | passed |
+| test_kargo_esik_indirimden_sonra_olculur | passed |
+| test_kargo_esik_ustunde_bedava | passed |
+| test_kargo_esiksiz_her_zaman_ucret | passed |
+| test_kargo_sepeti_degistirmez | passed |
+| test_kargo_varsayilan_sifir | passed |
 | test_merge_bosluklu_ad_ortak_sayilir | passed |
 | test_merge_diger_sepet_degismez | passed |
 | test_merge_fiyat_farki_valueerror_degismez | passed |
@@ -49,6 +59,7 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_summary_subtotal_yuvarlar | passed |
 | test_summary_total_ve_discount | passed |
 | test_toplam_iki_basamaga_yuvarlanir | passed |
+| test_total_kargodan_etkilenmez | passed |
 | test_uc_indirim_birlesir | passed |
 | test_urun_cikarma_satiri_siler | passed |
 | test_urun_ekleme_toplami_hesaplar | passed |

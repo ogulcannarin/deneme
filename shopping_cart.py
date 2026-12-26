@@ -7,6 +7,8 @@ Design decisions:
   to the amount left after the previous ones.
 - All money values are Decimal. Floats are converted through str() to avoid binary artifacts.
 - The final total is quantized to 0.01 with ROUND_HALF_UP, and only once, at the end.
+- An optional flat shipping fee applies unless the post-discount total is strictly greater
+  than the free-shipping threshold. total() never includes shipping; grand_total() does.
 '''
 
 from __future__ import annotations
@@ -57,6 +59,14 @@ def _to_decimal(value: object, field: str) -> Decimal:
     return result
 
 
+def _validate_money_amount(value: object, field: str) -> Decimal:
+    '''Validate a non-negative finite money amount.'''
+    amount = _to_decimal(value, field)
+    if amount < ZERO:
+        raise ValueError(f'{field} must not be negative')
+    return amount
+
+
 def _normalize_name(name: object) -> str:
     '''Validate a product name and return it stripped of surrounding whitespace.'''
     if not isinstance(name, str):
@@ -95,10 +105,27 @@ def _validate_percent(percent: object) -> Decimal:
 class Cart:
     '''Shopping cart holding one line per product name and compounding percentage discounts.'''
 
-    def __init__(self) -> None:
-        '''Create an empty cart with no discount.'''
+    def __init__(
+        self,
+        shipping_fee: MoneyInput = 0,
+        free_shipping_threshold: Optional[MoneyInput] = None,
+    ) -> None:
+        '''Create an empty cart with no discount.
+
+        shipping_fee is charged unless the post-discount total is strictly greater than
+        free_shipping_threshold. A threshold of None means the fee is always charged.
+
+        Raises:
+            ValueError: if shipping_fee or free_shipping_threshold is invalid or negative.
+        '''
         self._lines: dict[str, CartLine] = {}
         self._discounts: list[Decimal] = []
+        self._shipping_fee: Decimal = _validate_money_amount(shipping_fee, 'shipping_fee')
+        self._free_shipping_threshold: Optional[Decimal] = None
+        if free_shipping_threshold is not None:
+            self._free_shipping_threshold = _validate_money_amount(
+                free_shipping_threshold, 'free_shipping_threshold'
+            )
 
     def add_item(self, name: str, quantity: int, unit_price: MoneyInput) -> None:
         '''Add a product to the cart.
@@ -240,7 +267,7 @@ class Cart:
     def total(self) -> Decimal:
         '''Return the cart total after all discounts, rounded to 2 places with ROUND_HALF_UP.
 
-        An empty cart returns Decimal('0').
+        An empty cart returns Decimal('0'). Shipping is never included.
         '''
         if not self._lines:
             return Decimal('0')
@@ -248,6 +275,26 @@ class Cart:
         with localcontext() as ctx:
             ctx.prec = 200
             amount = subtotal * self._remaining_factor()
+        return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+    def shipping_cost(self) -> Decimal:
+        '''Return the shipping fee for this cart.
+
+        Returns Decimal('0') when no fee is set or when total() is strictly greater than
+        the free-shipping threshold. Otherwise returns the fee, including when total()
+        equals the threshold.
+        '''
+        if self._shipping_fee == ZERO:
+            return ZERO
+        if self._free_shipping_threshold is not None and self.total() > self._free_shipping_threshold:
+            return ZERO
+        return self._shipping_fee
+
+    def grand_total(self) -> Decimal:
+        '''Return total() plus shipping_cost(), rounded to 2 places with ROUND_HALF_UP.'''
+        with localcontext() as ctx:
+            ctx.prec = 200
+            amount = self.total() + self.shipping_cost()
         return amount.quantize(CENT, rounding=ROUND_HALF_UP)
 
     def summary(self) -> dict[str, Any]:
