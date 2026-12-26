@@ -1,6 +1,6 @@
 import unittest
 
-from link_service import LinkService, LinkExhausted
+from link_service import LinkService
 from link_api import handle
 
 URL = "https://example.com/a"
@@ -426,7 +426,7 @@ class ApiPatchTests(unittest.TestCase):
         self.assertEqual(s.get_url('abc'), URL2)
 
     def test_patch_keeps_hits(self):
-        """PATCH handle (status, body) demetini döndürür ve tıklanma sayısını değiştirmez."""
+        "PATCH /links/<code> (status, body) döndürür ve tıklanma sayısını değiştirmez; GET /links/<code>/stats gövdesi 'hits' anahtarıyla tıklanma sayısını içerir."
         s = LinkService()
         s.shorten(URL, 'abc')
         handle(s, 'GET', '/links/abc')
@@ -555,37 +555,41 @@ class MaxHitsTests(unittest.TestCase):
         self.assertEqual(s.hits('abc'), 5)
 
     def test_limited_link_opens_exactly_max_hits(self):
-        """max_hits=3 olan bağlantı tam 3 kez açılır; 4. resolve LinkExhausted verir."""
+        """max_hits=3 olan bağlantı tam 3 kez açılır; 4. resolve ValueError verir."""
         s = LinkService()
         s.shorten(URL, 'abc', max_hits=3)
         for _ in range(3):
             self.assertEqual(s.resolve('abc'), URL)
-        with self.assertRaises(LinkExhausted):
+        with self.assertRaises(ValueError):
             s.resolve('abc')
 
     def test_max_hits_one_allows_single_open(self):
-        """max_hits=1 bağlantı bir kez açılır; ikinci resolve LinkExhausted verir."""
+        """max_hits=1 bağlantı bir kez açılır; ikinci resolve ValueError verir."""
         s = LinkService()
         s.shorten(URL, 'abc', max_hits=1)
         self.assertEqual(s.resolve('abc'), URL)
-        with self.assertRaises(LinkExhausted):
+        with self.assertRaises(ValueError):
             s.resolve('abc')
 
     def test_exhausted_resolve_does_not_count(self):
-        """Hakkı biten bağlantıda resolve LinkExhausted verir ve tıklanma sayısını artırmaz; sayı max_hits'te kalır."""
+        """Hakkı biten bağlantıda resolve ValueError verir ve tıklanma sayısını artırmaz; sayı max_hits'te kalır."""
         s = LinkService()
         s.shorten(URL, 'abc', max_hits=2)
         s.resolve('abc')
         s.resolve('abc')
         for _ in range(2):
-            with self.assertRaises(LinkExhausted):
+            with self.assertRaises(ValueError):
                 s.resolve('abc')
         self.assertEqual(s.hits('abc'), 2)
 
     def test_linkexhausted_is_exception_class(self):
-        """LinkExhausted, Exception'ın kendisi olmayan ve Exception'dan türeyen bir sınıftır."""
-        self.assertNotIn(LinkExhausted, (Exception, BaseException))
-        self.assertTrue(issubclass(LinkExhausted, Exception))
+        """Hakkı biten bağlantıda resolve ValueError verir ve mesajı 'link has no remaining hits' olur."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        s.resolve('abc')
+        with self.assertRaises(ValueError) as cm:
+            s.resolve('abc')
+        self.assertEqual(str(cm.exception), 'link has no remaining hits')
 
     def test_remaining_counts_down(self):
         """remaining kalan hakkı verir: max_hits=3 için 3, bir açılıştan sonra 2, üç açılıştan sonra 0."""
@@ -618,13 +622,13 @@ class MaxHitsTests(unittest.TestCase):
         s.shorten(URL, 'abc', max_hits=2)
         s.resolve('abc')
         s.resolve('abc')
-        with self.assertRaises(LinkExhausted):
+        with self.assertRaises(ValueError):
             s.resolve('abc')
         s.reset_hits('abc')
         self.assertEqual(s.remaining('abc'), 2)
         self.assertEqual(s.resolve('abc'), URL)
         self.assertEqual(s.resolve('abc'), URL)
-        with self.assertRaises(LinkExhausted):
+        with self.assertRaises(ValueError):
             s.resolve('abc')
 
     def test_delete_then_unlimited_recreate(self):
@@ -729,6 +733,175 @@ class MaxHitsApiTests(unittest.TestCase):
         handle(s, 'GET', '/links/abc')
         self.assertEqual(handle(s, 'GET', '/links/abc')[0], 410)
         self.assertEqual(handle(s, 'POST', '/links/abc/reset')[0], 200)
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (302, {'location': URL}))
+
+
+class DisableServiceTests(unittest.TestCase):
+    def test_disable_keeps_url_and_code(self):
+        """disable None döndürür; kod saklı kalır, adresi değişmez ve tıklanma sayısı 0 kalır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertIsNone(s.disable('abc'))
+        self.assertEqual(s.get_url('abc'), URL)
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_disabled_resolve_raises_valueerror(self):
+        """Kapalı kodda resolve ValueError verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.disable('abc')
+        with self.assertRaises(ValueError):
+            s.resolve('abc')
+
+    def test_disabled_refused_resolve_does_not_count(self):
+        """Kapalı koda yapılan resolve denemeleri tıklanma sayısını artırmaz; kapatma da sayıyı değiştirmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.resolve('abc')
+        s.resolve('abc')
+        s.disable('abc')
+        self.assertEqual(s.hits('abc'), 2)
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                s.resolve('abc')
+        self.assertEqual(s.hits('abc'), 2)
+
+    def test_disabled_limited_link_keeps_remaining(self):
+        """Kapalı sınırlı bağlantıda reddedilen resolve kalan hakkı (remaining) değiştirmez."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=2)
+        s.disable('abc')
+        with self.assertRaises(ValueError):
+            s.resolve('abc')
+        self.assertEqual(s.remaining('abc'), 2)
+
+    def test_enable_restores_resolve(self):
+        """enable None döndürür; kapalı kod yeniden açılır, resolve aynı adresi döndürür ve sayıyı 1 artırır."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.disable('abc')
+        self.assertIsNone(s.enable('abc'))
+        self.assertEqual(s.resolve('abc'), URL)
+        self.assertEqual(s.hits('abc'), 1)
+
+    def test_disable_affects_only_that_code(self):
+        """Bir kodu kapatmak diğer kodların açık kalmasını ve sayılarını etkilemez."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.shorten(URL2, 'def')
+        s.disable('abc')
+        self.assertEqual(s.resolve('def'), URL2)
+        self.assertEqual(s.hits('def'), 1)
+
+    def test_disable_unknown_keyerror(self):
+        """Olmayan kod için disable KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.disable('nope')
+
+    def test_enable_unknown_keyerror(self):
+        """Olmayan kod için enable KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.enable('nope')
+
+    def test_is_disabled_states(self):
+        """Yeni kod açıktır (is_disabled False); disable sonrası True, enable sonrası yeniden False döner."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertIs(s.is_disabled('abc'), False)
+        s.disable('abc')
+        self.assertIs(s.is_disabled('abc'), True)
+        s.enable('abc')
+        self.assertIs(s.is_disabled('abc'), False)
+
+    def test_is_disabled_unknown_keyerror(self):
+        """Olmayan kod için is_disabled KeyError verir."""
+        s = LinkService()
+        with self.assertRaises(KeyError):
+            s.is_disabled('nope')
+
+    def test_delete_recreate_starts_enabled(self):
+        """Kapalı kod silinip yeniden oluşturulursa açık başlar: resolve yeni adresi döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.disable('abc')
+        s.delete('abc')
+        s.shorten(URL2, 'abc')
+        self.assertIs(s.is_disabled('abc'), False)
+        self.assertEqual(s.resolve('abc'), URL2)
+
+
+class DisableApiTests(unittest.TestCase):
+    def test_api_disabled_get_410(self):
+        """Kapalı kodda GET /links/<kod> 410 ve tam olarak {'error': 'link is disabled'} döndürür; location yoktur."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        s.disable('abc')
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (410, {'error': 'link is disabled'}))
+
+    def test_api_disabled_precedes_exhausted(self):
+        """Hem kapalı hem hakkı bitmiş kodda GET 410 ve {'error': 'link is disabled'} döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc', max_hits=1)
+        handle(s, 'GET', '/links/abc')
+        s.disable('abc')
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (410, {'error': 'link is disabled'}))
+
+    def test_api_disable_returns_200(self):
+        """POST /links/<kod>/disable 200 ve {'code': kod, 'disabled': True} döndürür; sonraki GET 410 verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/disable'), (200, {'code': 'abc', 'disabled': True}))
+        self.assertEqual(handle(s, 'GET', '/links/abc')[0], 410)
+
+    def test_api_enable_returns_200(self):
+        """POST /links/<kod>/enable 200 ve {'code': kod, 'disabled': False} döndürür; sonraki GET 302 verir."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        handle(s, 'POST', '/links/abc/disable')
+        self.assertEqual(handle(s, 'POST', '/links/abc/enable'), (200, {'code': 'abc', 'disabled': False}))
+        self.assertEqual(handle(s, 'GET', '/links/abc'), (302, {'location': URL}))
+
+    def test_api_disable_unknown_404(self):
+        """Var olan kodda POST disable 200 verir; olmayan kod için POST /links/<kod>/disable 404 ve boş olmayan 'error' metni döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/disable')[0], 200)
+        status, resp = handle(s, 'POST', '/links/nope/disable')
+        self.assertEqual(status, 404)
+        self.assertEqual(set(resp.keys()), {'error'})
+        self.assertTrue(len(resp['error']) > 0)
+
+    def test_api_enable_unknown_404(self):
+        """Var olan kodda POST enable 200 verir; olmayan kod için POST /links/<kod>/enable 404 ve boş olmayan 'error' metni döndürür."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/enable')[0], 200)
+        status, resp = handle(s, 'POST', '/links/nope/enable')
+        self.assertEqual(status, 404)
+        self.assertEqual(set(resp.keys()), {'error'})
+        self.assertTrue(len(resp['error']) > 0)
+
+    def test_api_disabled_get_does_not_count(self):
+        """Kapalı koda GET 410 verir ve tıklanma sayısını artırmaz."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        handle(s, 'POST', '/links/abc/disable')
+        handle(s, 'GET', '/links/abc')
+        handle(s, 'GET', '/links/abc')
+        self.assertEqual(s.hits('abc'), 0)
+
+    def test_api_disable_other_methods_404(self):
+        """Disable yolunda POST dışındaki yöntemler 404 döndürür ve kodu kapatmaz."""
+        s = LinkService()
+        s.shorten(URL, 'abc')
+        self.assertEqual(handle(s, 'POST', '/links/abc/disable')[0], 200)
+        handle(s, 'POST', '/links/abc/enable')
+        for method in ['GET', 'DELETE', 'PATCH']:
+            with self.subTest(method=method):
+                status, resp = handle(s, method, '/links/abc/disable')
+                self.assertEqual(status, 404)
         self.assertEqual(handle(s, 'GET', '/links/abc'), (302, {'location': URL}))
 
 
