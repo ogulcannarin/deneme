@@ -5,13 +5,15 @@ import os
 import re
 from decimal import Decimal
 
-_TUTAR_DESENI = re.compile(r"[0-9]+,[0-9]+")
+_TUTAR_DESENI = re.compile(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]+)?")
 _TARIH_DESENI = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def _tutari_dogrula(tutar: str) -> None:
     if not isinstance(tutar, str) or _TUTAR_DESENI.fullmatch(tutar) is None:
-        raise ValueError(f"Tutar virgülle ondalık ayrılmış sayı olmalı (örn. 12,50): {tutar!r}")
+        raise ValueError(
+            f"Tutar 12,50, 120 veya 1.250,00 biçiminde olmalı: {tutar!r}"
+        )
 
 
 def _tarihi_dogrula(tarih: str) -> datetime.date:
@@ -74,5 +76,6 @@ class ExpenseStore:
         for tarih, tutar, _ in self._kayitlar:
             gun = datetime.date.fromisoformat(tarih)
             if gun.year == year and gun.month == month:
-                toplam += Decimal(tutar.replace(",", "."))
+                normal = tutar.replace(".", "").replace(",", ".")
+                toplam += Decimal(normal)
         return toplam
