@@ -191,3 +191,18 @@ class Scheduler:
                     break
             results[index] = result
         return results
+
+    def cancel(self, employee: str, start: datetime, end: datetime) -> None:
+        '''Cancel the booking of employee with exactly this span, freeing it for new bookings.
+
+        start and end are compared as UTC instants. Only the matching booking is
+        removed; availability intervals are unchanged. If nothing matches, the
+        call does nothing. Raises ValueError for naive datetimes or when end is
+        not later than start.
+        '''
+        s, e = _validate_span(start, end)
+        current = self._bookings.get(employee, [])
+        kept = [b for b in current if not (b.start == s and b.end == e)]
+        if len(kept) != len(current):
+            self._bookings[employee] = kept
+        return None
