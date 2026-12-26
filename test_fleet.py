@@ -398,6 +398,120 @@ class PriceFilterTests(unittest.TestCase):
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price=1500)], [self.b['id']])
 
 
+class SortTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+        self.a = self.svc.create(car(year=2018, mileage_km=50000, price=Decimal('10000.00')))
+        self.b = self.svc.create(car(year=2022, mileage_km=10000, price=Decimal('9000.00')))
+        self.c = self.svc.create(car(year=2020, mileage_km=30000, price=Decimal('12000.50')))
+
+    def test_sort_ascending_by_each_field(self):
+        '''sort "price", "year" ve "mileage_km" aktif araclari bu alana gore kucukten buyuge siralar.'''
+        a, b, c = self.a['id'], self.b['id'], self.c['id']
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='price')], [b, a, c])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='year')], [a, c, b])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='mileage_km')], [b, c, a])
+
+    def test_sort_descending_with_minus_prefix(self):
+        '''sort "-price", "-year" ve "-mileage_km" araclari bu alana gore buyukten kucuge siralar.'''
+        a, b, c = self.a['id'], self.b['id'], self.c['id']
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-price')], [c, a, b])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-year')], [b, c, a])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-mileage_km')], [a, c, b])
+
+    def test_price_sorted_as_number(self):
+        '''Fiyat sayi olarak siralanir: 9000 fiyati 10000 fiyatindan once gelir (metin sirasi degil).'''
+        cheap = self.svc.create(car(price=Decimal('9000.00')))
+        dear = self.svc.create(car(price=Decimal('10000.00')))
+        ids = [v['id'] for v in self.svc.list_vehicles(sort='price')]
+        self.assertLess(ids.index(cheap['id']), ids.index(dear['id']))
+        ids = [v['id'] for v in self.svc.list_vehicles(sort='-price')]
+        self.assertLess(ids.index(dear['id']), ids.index(cheap['id']))
+
+    def test_sort_ties_keep_smaller_id_first(self):
+        '''Esit siralama degerinde kucuk id once gelir, hem artan hem azalan siralamada.'''
+        x = self.svc.create(car(year=2001, mileage_km=7, price=Decimal('777.00')))
+        y = self.svc.create(car(year=2001, mileage_km=7, price=Decimal('777.00')))
+        for sort in ('price', '-price', 'year', '-year', 'mileage_km', '-mileage_km'):
+            with self.subTest(sort=sort):
+                ids = [v['id'] for v in self.svc.list_vehicles(sort=sort)]
+                self.assertLess(ids.index(x['id']), ids.index(y['id']))
+
+    def test_sort_applied_after_filter_before_paging(self):
+        '''Siralama filtrelerden sonra, limit/offset'ten once uygulanir; sayfalama siralanmis filtreli listede yapilir.'''
+        t1 = self.svc.create(car(brand='Ford', year=2015))
+        t2 = self.svc.create(car(brand='Ford', year=2019))
+        t3 = self.svc.create(car(brand='Ford', year=2017))
+        self.svc.create(car(brand='Fiat', year=2000))
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Ford', sort='year')],
+                         [t1['id'], t3['id'], t2['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Ford', sort='year',
+                                                                  limit=2, offset=1)],
+                         [t3['id'], t2['id']])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles(brand='Ford', sort='-year',
+                                                                  limit=1, offset=0)],
+                         [t2['id']])
+
+    def test_no_sort_keeps_id_order(self):
+        '''sort verilmezse list_vehicles araclari id sirasiyla dondurur.'''
+        ids = [self.a['id'], self.b['id'], self.c['id']]
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles()], ids)
+
+    def test_invalid_sort_raises_value_error(self):
+        '''sort izinli alan adlari (price, year, mileage_km; basinda - ile veya onsuz) disinda ise ValueError yukseltir.'''
+        for bad in ('Price', '', '-', '--price', 'id', ' price', 'brand'):
+            with self.subTest(sort=bad):
+                with self.assertRaises(ValueError):
+                    self.svc.list_vehicles(sort=bad)
+
+
+class RestoreTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+
+    def test_restore_makes_vehicle_visible_again(self):
+        '''restore silinmis araci geri getirir; get ve list_vehicles onu yeniden gosterir.'''
+        a = self.svc.create(car())
+        b = self.svc.create(car(model='Yaris'))
+        self.svc.delete(a['id'])
+        self.svc.restore(a['id'])
+        self.assertEqual(self.svc.get(a['id'])['id'], a['id'])
+        self.assertEqual([v['id'] for v in self.svc.list_vehicles()], [a['id'], b['id']])
+
+    def test_restore_returns_same_shape_as_get(self):
+        '''restore, get ile ayni bicimde (id ve 8 alan) arac sozlugu dondurur; fiyat ve diger alanlar silmeden onceki gibidir.'''
+        a = self.svc.create(car(price=Decimal('1234.50')))
+        self.svc.delete(a['id'])
+        restored = self.svc.restore(a['id'])
+        self.assertEqual(set(restored.keys()), KEYS | {'id'})
+        self.assertEqual(restored, a)
+        self.assertEqual(self.svc.get(a['id']), restored)
+
+    def test_restore_keeps_price_history(self):
+        '''restore fiyat gecmisini degistirmez ve yeni fiyat gecmisi kaydi eklemez.'''
+        a = self.svc.create(car(price=Decimal('1000.00')))
+        self.svc.update(a['id'], {'price': Decimal('1200.00')})
+        self.svc.delete(a['id'])
+        before = self.svc.price_history(a['id'])
+        self.svc.restore(a['id'])
+        self.assertEqual(self.svc.price_history(a['id']), before)
+        self.assertEqual(len(self.svc.price_history(a['id'])), 2)
+
+    def test_restore_missing_or_active_raises_lookup_error(self):
+        '''restore olmayan, aktif (silinmemis) veya tam sayi olmayan id icin LookupError yukseltir.'''
+        a = self.svc.create(car())
+        with self.assertRaises(LookupError):
+            self.svc.restore(999)
+        with self.assertRaises(LookupError):
+            self.svc.restore(a['id'])
+        with self.assertRaises(LookupError):
+            self.svc.restore('abc')
+        self.svc.delete(a['id'])
+        self.svc.restore(a['id'])
+        with self.assertRaises(LookupError):
+            self.svc.restore(a['id'])
+
+
 class RestApiTests(unittest.TestCase):
     def test_rest_crud_end_to_end(self):
         'REST: POST /vehicles 201, GET /vehicles/{id} 200, GET /vehicles 200, PUT /vehicles/{id} kismi guncelleme 200, DELETE /vehicles/{id} 204; silinen icin GET ve PUT /vehicles/{id} 404 ve liste bos.'
@@ -454,6 +568,40 @@ class RestApiTests(unittest.TestCase):
         r = second.get('/vehicles/%d' % vid)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['price'], 15000.5)
+
+    def test_rest_sort_parameter(self):
+        '''GET /vehicles?sort=-price, fiyata gore azalan sirada araclari 200 ile dondurur.'''
+        client = TestClient(create_app(':memory:'))
+        client.post('/vehicles', json=rest_car(price=1000))
+        client.post('/vehicles', json=rest_car(price=12000.5))
+        client.post('/vehicles', json=rest_car(price=9000))
+        r = client.get('/vehicles', params={'sort': '-price'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([v['price'] for v in r.json()], [12000.5, 9000.0, 1000.0])
+
+    def test_rest_invalid_sort_gives_422(self):
+        '''GET /vehicles?sort=gecersiz HTTP 422 doner.'''
+        client = TestClient(create_app(':memory:'))
+        client.post('/vehicles', json=rest_car())
+        self.assertEqual(client.get('/vehicles', params={'sort': 'gas'}).status_code, 422)
+
+    def test_rest_restore_returns_200_with_vehicle(self):
+        '''POST /vehicles/{id}/restore silinmis araci 200 ile ve id ile 8 alanli arac govdesiyle dondurur.'''
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car()).json()['id']
+        self.assertEqual(client.delete('/vehicles/%d' % vid).status_code, 204)
+        r = client.post('/vehicles/%d/restore' % vid)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(set(r.json().keys()), KEYS | {'id'})
+        self.assertEqual(r.json()['id'], vid)
+        self.assertEqual(client.get('/vehicles/%d' % vid).status_code, 200)
+
+    def test_rest_restore_missing_or_active_gives_404(self):
+        "fleet_api.py'de create_app(':memory:') uygulamasında POST /vehicles/{vehicle_id}/restore, olmayan veya silinmemiş (aktif) araç için 404 döndürmeli."
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car()).json()['id']
+        self.assertEqual(client.post('/vehicles/%d/restore' % vid).status_code, 404)
+        self.assertEqual(client.post('/vehicles/9999/restore').status_code, 404)
 
 
 if __name__ == '__main__':
