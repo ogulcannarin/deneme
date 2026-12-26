@@ -1,6 +1,6 @@
 from typing import Any, Optional
 
-from link_service import LinkExhausted, LinkService
+from link_service import LinkDisabled, LinkExhausted, LinkService
 
 
 def _error(status: int, message: str) -> tuple[int, dict[str, Any]]:
@@ -60,6 +60,17 @@ def _stats(service: LinkService, code: str) -> tuple[int, dict[str, Any]]:
     return 200, payload
 
 
+def _toggle(service: LinkService, code: str, disable: bool) -> tuple[int, dict[str, Any]]:
+    try:
+        if disable:
+            service.disable(code)
+        else:
+            service.enable(code)
+    except KeyError:
+        return _error(404, "link not found")
+    return 200, {"code": code, "disabled": disable}
+
+
 def handle(
     service: LinkService,
     method: str,
@@ -84,6 +95,8 @@ def handle(
                 location = service.resolve(code)
             except KeyError:
                 return _error(404, "link not found")
+            except LinkDisabled:
+                return _error(410, "link is disabled")
             except LinkExhausted:
                 return _error(410, "link has no remaining hits")
             return 302, {"location": location}
@@ -106,6 +119,16 @@ def handle(
     if len(segments) == 4 and segments[2] != "" and segments[3] == "reset":
         if method == "POST":
             return _reset(service, segments[2])
+        return _error(404, "route not found")
+
+    if len(segments) == 4 and segments[2] != "" and segments[3] == "disable":
+        if method == "POST":
+            return _toggle(service, segments[2], True)
+        return _error(404, "route not found")
+
+    if len(segments) == 4 and segments[2] != "" and segments[3] == "enable":
+        if method == "POST":
+            return _toggle(service, segments[2], False)
         return _error(404, "route not found")
 
     return _error(404, "route not found")
