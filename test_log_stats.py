@@ -4,10 +4,11 @@ from program_runner import run_program
 
 PATH_PREFIX = '/tmp/la_test_'
 SPIKE_START = 971186100
+BS = chr(92)
 
 
 def _line(ip, hh, mm, ss, status):
-    return '%s - - [10/Oct/2000:%02d:%02d:%02d +0000] "GET /x HTTP/1.1" %d 100\n' % (ip, hh, mm, ss, status)
+    return '%s - - [10/Oct/2000:%02d:%02d:%02d +0000] "GET /x HTTP/1.1" %d 100 "-" "agent/1.0"\n' % (ip, hh, mm, ss, status)
 
 
 def _write(name, lines):
@@ -105,10 +106,58 @@ class AnalyzeTests(unittest.TestCase):
         self.assertAlmostEqual(r.error_rate, 0.1)
         self.assertEqual(dict(r.ip_counts), {'10.0.0.1': 30000})
 
+    def test_escaped_quote_in_request_counted(self):
+        '''A valid line whose request field contains a backslash-escaped double quote is counted: total_requests 2 and ip_counts {10.0.0.1: 1, 10.0.0.2: 1}.'''
+        lines = ['10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a' + BS + '"b HTTP/1.1" 200 100 "-" "agent/1.0"\n', _line('10.0.0.2', 13, 55, 1, 200)]
+        r = analyze_log(_write('esc_req', lines))
+        self.assertEqual(r.total_requests, 2)
+        self.assertEqual(dict(r.ip_counts), {'10.0.0.1': 1, '10.0.0.2': 1})
+
+    def test_escaped_quote_in_referrer_and_agent_counted(self):
+        '''A valid line whose referrer and user-agent fields contain backslash-escaped quotes is counted: total_requests 2 and error_rate 0.5 for one 500 of two.'''
+        lines = ['10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 500 100 "http://e.com/' + BS + '"q' + BS + '"" "Agent ' + BS + '"x' + BS + '""\n', _line('10.0.0.2', 13, 55, 1, 200)]
+        r = analyze_log(_write('esc_ref', lines))
+        self.assertEqual(r.total_requests, 2)
+        self.assertAlmostEqual(r.error_rate, 0.5)
+
+    def test_unreadable_lines_counted_blank_not(self):
+        '''Unreadable non-blank lines are skipped and counted in unreadable_lines (2 here); blank lines are not counted; total_requests 2, error_count 1.'''
+        lines = [_line('10.0.0.1', 13, 55, 0, 200), 'this is not a log line\n', '\n',
+                 '10.0.0.1 - - [99/Foo/2000:13:55:00 +0000] "GET /x HTTP/1.1" 200 100\n', _line('10.0.0.1', 13, 55, 1, 500)]
+        r = analyze_log(_write('unread', lines))
+        self.assertEqual(r.total_requests, 2)
+        self.assertEqual(r.error_count, 1)
+        self.assertEqual(r.unreadable_lines, 2)
+
+    def test_empty_window_counts_in_average(self):
+        '''Windows 13:55 (7 requests) and 13:59 (1 request) with 13:56-13:58 empty: the 5 windows give average 1.6, so spikes == [(971186100, 7)].'''
+        lines = _window_lines([7]) + [_line('10.0.0.1', 13, 59, 0, 200)]
+        r = analyze_log(_write('gap_spike', lines))
+        self.assertEqual(r.spikes, [(SPIKE_START, 7)])
+
+    def test_empty_window_exactly_three_times_no_spike(self):
+        '''Windows 13:55 (3 requests) and 13:59 (2 requests) with 3 empty windows between: average 1, a window of 3 is exactly 3 times it, so spikes is empty.'''
+        lines = _window_lines([3]) + [_line('10.0.0.1', 13, 59, 0, 200), _line('10.0.0.1', 13, 59, 1, 200)]
+        r = analyze_log(_write('gap_exact', lines))
+        self.assertEqual(r.spikes, [])
+
+    def test_gap_average_uses_timestamps_not_line_order(self):
+        '''The 13:59 request written before the 13:55 requests gives the same result as in time order: spikes == [(971186100, 7)].'''
+        lines = [_line('10.0.0.1', 13, 59, 0, 200)] + _window_lines([7])
+        r = analyze_log(_write('gap_order', lines))
+        self.assertEqual(r.spikes, [(SPIKE_START, 7)])
+
+    def test_long_gap_between_requests_handled(self):
+        '''Two requests 100 years apart (10/Oct/2000 and 10/Oct/2100) with 7 requests in the first minute: total_requests 8 and the first spike is (971186100, 7).'''
+        lines = _window_lines([7]) + ['10.0.0.1 - - [10/Oct/2100:13:55:00 +0000] "GET /x HTTP/1.1" 200 100 "-" "agent/1.0"\n']
+        r = analyze_log(_write('long_gap', lines))
+        self.assertEqual(r.total_requests, 8)
+        self.assertEqual(r.spikes[0], (SPIKE_START, 7))
+
 
 class ProgramTests(unittest.TestCase):
     def test_program_shows_all_three_results(self):
-        '''One run on an 11-line log shows 'requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests' and 'spike window_start=971186100 count=7'.'''
+        '''One run on an 11-line log shows 'requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests' and 'spike window_start=2000-10-10 13:55:00 UTC count=7'.'''
         run_program(self, 'log_report.py', args=['access.log'], files={'access.log': ('10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'
             '10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n'
             '10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 503 100\n'
@@ -119,7 +168,7 @@ class ProgramTests(unittest.TestCase):
             '10.0.0.2 - - [10/Oct/2000:13:56:00 +0000] "GET /a HTTP/1.1" 200 100\n'
             '10.0.0.2 - - [10/Oct/2000:13:57:00 +0000] "GET /a HTTP/1.1" 200 100\n'
             '10.0.0.2 - - [10/Oct/2000:13:58:00 +0000] "GET /a HTTP/1.1" 200 100\n'
-            '10.0.0.3 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n')}, shows=['requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests', 'spike window_start=971186100 count=7'])
+            '10.0.0.3 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n')}, shows=['requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests', 'spike window_start=2000-10-10 13:55:00 UTC count=7'])
 
     def test_program_window_option_merges_requests(self):
         '''With --window 3600 the same 11-line log has no spike: the output shows 'requests: 11' and does not show 'spike window_start'.'''
@@ -142,3 +191,23 @@ class ProgramTests(unittest.TestCase):
     def test_program_bad_window_exit_2(self):
         '''--window 0 is not a positive integer: the program ends with exit code 2.'''
         run_program(self, 'log_report.py', args=['access.log', '--window', '0'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, exit_code=2)
+
+    def test_program_shows_unreadable_line_count(self):
+        '''A log with 2 readable lines, 1 unreadable non-blank line and 1 blank line shows 'requests: 2' and 'unreadable lines: 1'.'''
+        run_program(self, 'log_report.py', args=['access.log'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\ngarbage line here\n\n10.0.0.2 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['requests: 2', 'unreadable lines: 1'])
+
+    def test_program_escaped_quote_line_counted(self):
+        '''A log whose second line has a backslash-escaped quote in the request shows 'requests: 2' and 'error rate: 50.0%' for one 500 among two.'''
+        run_program(self, 'log_report.py', args=['access.log'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 500 100\n10.0.0.2 - - [10/Oct/2000:13:55:01 +0000] "GET /a\\"b HTTP/1.1" 200 100 "-" "agent"\n'}, shows=['requests: 2', 'error rate: 50.0%'])
+
+    def test_program_spike_time_shown_as_utc(self):
+        '''A spike window of 13:55:00 with 4 requests (one more request at 13:59) is shown as 'spike window_start=2000-10-10 13:55:00 UTC count=4' and not as the epoch number.'''
+        run_program(self, 'log_report.py', args=['access.log'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:03 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['spike window_start=2000-10-10 13:55:00 UTC count=4'], hides=['spike window_start=971186100'])
+
+    def test_program_no_future_warning(self):
+        '''Running the program on a one-line log shows 'requests: 1' and no FutureWarning text.'''
+        run_program(self, 'log_report.py', args=['access.log'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['requests: 1'], hides=['FutureWarning'])
+
+
+if __name__ == '__main__':
+    unittest.main()
