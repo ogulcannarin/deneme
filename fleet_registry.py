@@ -487,6 +487,19 @@ class VehicleService:
         page = selected[offset:offset + limit]
         return [_view_from_row(row) for row in page]
 
+    def summary(self) -> Dict[str, Any]:
+        '''Summarise active vehicles: count, exact average price (None when empty) and counts per brand.'''
+        rows = self._repo.fetch_active_rows()
+        by_brand: Dict[str, int] = {}
+        total = Decimal(0)
+        for row in rows:
+            total += Decimal(row['price'])
+            brand = row['brand']
+            by_brand[brand] = by_brand.get(brand, 0) + 1
+        count = len(rows)
+        average: Optional[Decimal] = None if count == 0 else total / count
+        return {'count': count, 'average_price': average, 'by_brand': by_brand}
+
     def restore(self, vehicle_id: Any) -> Dict[str, Any]:
         '''Restore a soft-deleted vehicle. Price history is left untouched.
 

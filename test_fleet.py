@@ -203,7 +203,7 @@ class ServiceCrudTests(unittest.TestCase):
         self.assertEqual(len(self.svc.list_vehicles()), 100)
 
     def test_compare_returns_vehicles_in_input_order(self):
-        '''compare {vehicles: girdi sirasiyla arac sozlukleri, differing_fields: degerleri farkli olan alanlar (brand, model, year, mileage_km, fuel_type, transmission, body_type, price sirasiyla)} dondurur.'''
+        "create donen arac sozlugunde 'id' olsun; compare(id_listesi) {'vehicles': girdi sirasiyla arac sozlukleri (her biri 'id' icerir), 'differing_fields': farkli alanlar} anahtarlariyla donsun."
         a = self.svc.create(car(price=Decimal('1000.00')))
         b = self.svc.create(car(model='Yaris', year=2018, price=Decimal('1000.00')))
         c = self.svc.create(car(price=Decimal('1000.00')))
@@ -326,7 +326,7 @@ class PriceFilterTests(unittest.TestCase):
                          [self.b['id']])
 
     def test_one_sided_price_bound(self):
-        '''Yalnizca min_price verilirse fiyati ustte esit olan araclar, yalnizca max_price verilirse fiyati altta esit olan araclar listelenir.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; yalnizca min_price fiyati esit veya ustteki, yalnizca max_price fiyati esit veya alttaki araclari listelesin."
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500)],
                          [self.b['id'], self.c['id']])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price=1500)],
@@ -349,14 +349,14 @@ class PriceFilterTests(unittest.TestCase):
                         self.svc.list_vehicles(**{keyword: bad})
 
     def test_min_greater_than_max_raises_value_error(self):
-        '''min_price, max_price degerinden buyukse ValueError yukseltir; esit sinirlar kabul edilir.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; min_price max_price'tan buyukse ValueError yukselsin; min_price==max_price sinir degerleri kabul edilsin."
         with self.assertRaises(ValueError):
             self.svc.list_vehicles(min_price=2000, max_price=1000)
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(min_price=1500, max_price=1500)],
                          [self.b['id']])
 
     def test_price_filter_combines_with_other_filters(self):
-        '''Fiyat filtresi marka, kasa ve yakit filtreleriyle birlikte uygulanir; tum filtrelere uyan araclar listelenir.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; min_price/max_price, brand, body_type ve fuel_type filtreleri birlikte uygulansin; tum filtrelere uyan araclar listelensin."
         d = self.svc.create(car(brand='Fiat', price=Decimal('1500.00')))
         e = self.svc.create(car(brand='Toyota', body_type='suv', fuel_type='hybrid',
                                 price=Decimal('3000.00')))
@@ -370,7 +370,7 @@ class PriceFilterTests(unittest.TestCase):
                          [d['id']])
 
     def test_pagination_applies_after_price_filter(self):
-        '''limit ve offset fiyat filtresinden sonra kalan listeye uygulanir; filtrelenmemis liste sayfalanmaz.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; limit ve offset fiyat filtresinden sonra kalan listeye uygulansin; filtresiz liste sayfalanmasin."
         self.svc.create(car(price=Decimal('500.00')))
         e = self.svc.create(car(price=Decimal('1100.00')))
         f = self.svc.create(car(price=Decimal('3000.00')))
@@ -393,7 +393,7 @@ class PriceFilterTests(unittest.TestCase):
         self.assertEqual(ids[0], self.b['id'])
 
     def test_price_filter_hides_deleted_vehicles(self):
-        '''Fiyat filtresi silinmis (soft delete) araclari listelemez.'''
+        "delete edilen (soft delete) arac sozlugunde 'id' bulunsun; list_vehicles(max_price=...) silinmis araclari icermesin ve donen her arac sozlugunde 'id' anahtari olsun."
         self.svc.delete(self.a['id'])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(max_price=1500)], [self.b['id']])
 
@@ -406,21 +406,21 @@ class SortTests(unittest.TestCase):
         self.c = self.svc.create(car(year=2020, mileage_km=30000, price=Decimal('12000.50')))
 
     def test_sort_ascending_by_each_field(self):
-        '''sort "price", "year" ve "mileage_km" aktif araclari bu alana gore kucukten buyuge siralar.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; sort='price', 'year', 'mileage_km' aktif araclari bu alana gore kucukten buyuge siralasin."
         a, b, c = self.a['id'], self.b['id'], self.c['id']
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='price')], [b, a, c])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='year')], [a, c, b])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='mileage_km')], [b, c, a])
 
     def test_sort_descending_with_minus_prefix(self):
-        '''sort "-price", "-year" ve "-mileage_km" araclari bu alana gore buyukten kucuge siralar.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; sort='-price', '-year', '-mileage_km' (eksi on ekiyle) araclari bu alana gore buyukten kucuge siralasin."
         a, b, c = self.a['id'], self.b['id'], self.c['id']
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-price')], [c, a, b])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-year')], [b, c, a])
         self.assertEqual([v['id'] for v in self.svc.list_vehicles(sort='-mileage_km')], [a, c, b])
 
     def test_price_sorted_as_number(self):
-        '''Fiyat sayi olarak siralanir: 9000 fiyati 10000 fiyatindan once gelir (metin sirasi degil).'''
+        "create donen arac sozlugunde 'id' olsun; list_vehicles(sort='price') ve sort='-price' fiyati sayi olarak siralasin (9000, 10000'den once), metin sirasi kullanilmasin."
         cheap = self.svc.create(car(price=Decimal('9000.00')))
         dear = self.svc.create(car(price=Decimal('10000.00')))
         ids = [v['id'] for v in self.svc.list_vehicles(sort='price')]
@@ -438,7 +438,7 @@ class SortTests(unittest.TestCase):
                 self.assertLess(ids.index(x['id']), ids.index(y['id']))
 
     def test_sort_applied_after_filter_before_paging(self):
-        '''Siralama filtrelerden sonra, limit/offset'ten once uygulanir; sayfalama siralanmis filtreli listede yapilir.'''
+        "list_vehicles arac sozluklerinde 'id' anahtari olsun; brand filtresi sonra sort uygulansin, limit/offset bu siralanmis filtreli listede calissin; sort='-year' de desteklensin."
         t1 = self.svc.create(car(brand='Ford', year=2015))
         t2 = self.svc.create(car(brand='Ford', year=2019))
         t3 = self.svc.create(car(brand='Ford', year=2017))
@@ -510,6 +510,78 @@ class RestoreTests(unittest.TestCase):
         self.svc.restore(a['id'])
         with self.assertRaises(LookupError):
             self.svc.restore(a['id'])
+
+
+class SummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.svc = VehicleService(':memory:')
+
+    def test_summary_empty_inventory(self):
+        '''summary bos envanterde count 0, average_price None ve by_brand bos sozluk dondurur; anahtarlar count, average_price, by_brand.'''
+        result = self.svc.summary()
+        self.assertEqual(set(result.keys()), {'count', 'average_price', 'by_brand'})
+        self.assertEqual(result['count'], 0)
+        self.assertIsNone(result['average_price'])
+        self.assertEqual(result['by_brand'], {})
+
+    def test_summary_counts_brands_and_exact_average(self):
+        '''summary aktif arac sayisini, by_brand marka basina sayiyi, average_price fiyatlarin tam Decimal ortalamasini verir (10.00 ve 10.01 icin Decimal('10.005')).'''
+        self.svc.create(car(brand='Toyota', price=Decimal('10.00')))
+        self.svc.create(car(brand='Fiat', price=Decimal('10.01')))
+        result = self.svc.summary()
+        self.assertEqual(result['count'], 2)
+        self.assertIsInstance(result['average_price'], Decimal)
+        self.assertEqual(result['average_price'], Decimal('10.005'))
+        self.assertEqual(result['by_brand'], {'Toyota': 1, 'Fiat': 1})
+
+    def test_summary_multiple_vehicles_same_brand(self):
+        '''Ayni markadaki araclar by_brand icinde toplanir; Toyota 10, Toyota 20, Fiat 30 icin average_price Decimal('20') esittir ve count 3 olur.'''
+        self.svc.create(car(brand='Toyota', price=Decimal('10.00')))
+        self.svc.create(car(brand='Toyota', model='Yaris', price=Decimal('20.00')))
+        self.svc.create(car(brand='Fiat', price=Decimal('30.00')))
+        result = self.svc.summary()
+        self.assertEqual(result['by_brand'], {'Toyota': 2, 'Fiat': 1})
+        self.assertEqual(result['average_price'], Decimal('20'))
+        self.assertEqual(result['count'], 3)
+
+    def test_summary_excludes_soft_deleted(self):
+        '''Silinmis (soft delete) araclar summary sayisina, ortalamaya ve by_brand'a dahil edilmez.'''
+        a = self.svc.create(car(brand='Toyota', price=Decimal('1000.00')))
+        self.svc.create(car(brand='Fiat', price=Decimal('2000.00')))
+        self.svc.delete(a['id'])
+        result = self.svc.summary()
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['average_price'], Decimal('2000.00'))
+        self.assertEqual(result['by_brand'], {'Fiat': 1})
+
+    def test_summary_all_deleted_is_empty_and_restore_counts_again(self):
+        '''Tum araclar silindiginde summary count 0, average_price None, by_brand bos doner; geri yukleme sonrasi arac tekrar sayilir.'''
+        a = self.svc.create(car(price=Decimal('100.00')))
+        self.svc.delete(a['id'])
+        result = self.svc.summary()
+        self.assertEqual(result['count'], 0)
+        self.assertIsNone(result['average_price'])
+        self.assertEqual(result['by_brand'], {})
+        self.svc.restore(a['id'])
+        self.assertEqual(self.svc.summary()['count'], 1)
+
+    def test_summary_count_matches_list_and_brand_counts_add_up(self):
+        '''summary count, filtresiz list_vehicles() uzunluguna esittir ve by_brand degerlerinin toplami count'a esittir.'''
+        self.svc.create(car(brand='Toyota'))
+        self.svc.create(car(brand='Fiat'))
+        gone = self.svc.create(car(brand='Ford'))
+        self.svc.create(car(brand='Toyota', model='Yaris'))
+        self.svc.delete(gone['id'])
+        result = self.svc.summary()
+        self.assertEqual(result['count'], len(self.svc.list_vehicles()))
+        self.assertEqual(sum(result['by_brand'].values()), result['count'])
+        self.assertNotIn('Ford', result['by_brand'])
+
+    def test_summary_brand_is_case_sensitive(self):
+        '''Marka metni tam eslesmeyle sayilir: 'Toyota' ve 'toyota' by_brand icinde ayri markalar olarak ayri sayilir.'''
+        self.svc.create(car(brand='Toyota'))
+        self.svc.create(car(brand='toyota'))
+        self.assertEqual(self.svc.summary()['by_brand'], {'Toyota': 1, 'toyota': 1})
 
 
 class RestApiTests(unittest.TestCase):
@@ -602,6 +674,40 @@ class RestApiTests(unittest.TestCase):
         vid = client.post('/vehicles', json=rest_car()).json()['id']
         self.assertEqual(client.post('/vehicles/%d/restore' % vid).status_code, 404)
         self.assertEqual(client.post('/vehicles/9999/restore').status_code, 404)
+
+
+class RestSummaryTests(unittest.TestCase):
+    def test_rest_summary_returns_200_with_json_object(self):
+        '''GET /vehicles/summary 200 ve JSON nesnesi doner: count 2, average_price 10.01 (10.005 yukari yuvarlanir), by_brand {'Toyota': 1, 'Fiat': 1}.'''
+        client = TestClient(create_app(':memory:'))
+        client.post('/vehicles', json=rest_car(brand='Toyota', price=10.00))
+        client.post('/vehicles', json=rest_car(brand='Fiat', price=10.01))
+        r = client.get('/vehicles/summary')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'count': 2, 'average_price': 10.01, 'by_brand': {'Toyota': 1, 'Fiat': 1}})
+
+    def test_rest_summary_empty_average_is_null(self):
+        '''Bos envanterde GET /vehicles/summary average_price null, count 0 ve by_brand {} doner.'''
+        client = TestClient(create_app(':memory:'))
+        r = client.get('/vehicles/summary')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'count': 0, 'average_price': None, 'by_brand': {}})
+
+    def test_rest_summary_excludes_deleted(self):
+        '''Silinmis arac GET /vehicles/summary sonucuna dahil edilmez.'''
+        client = TestClient(create_app(':memory:'))
+        vid = client.post('/vehicles', json=rest_car(brand='Toyota', price=1000)).json()['id']
+        client.post('/vehicles', json=rest_car(brand='Fiat', price=2000))
+        client.delete('/vehicles/%d' % vid)
+        self.assertEqual(client.get('/vehicles/summary').json(),
+                         {'count': 1, 'average_price': 2000.0, 'by_brand': {'Fiat': 1}})
+
+    def test_rest_summary_route_not_captured_by_vehicle_id(self):
+        '''GET /vehicles/summary, /vehicles/{vehicle_id} rotasina dusmez: 422 degil, 200 ile ozet doner.'''
+        client = TestClient(create_app(':memory:'))
+        r = client.get('/vehicles/summary')
+        self.assertNotEqual(r.status_code, 422)
+        self.assertEqual(r.status_code, 200)
 
 
 if __name__ == '__main__':
