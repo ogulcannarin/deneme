@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_log_stats.py`, the acceptance suite the task owner approved before any code was written (ts6fc408e68db1).
+- Tests: `test_log_stats.py`, the acceptance suite the task owner approved before any code was written (ts1b7010de6263).
 - Run: docker sandbox, `python -m unittest -v test_log_stats.py`.
-- Result: 28 passed, 0 failed.
+- Result: 34 passed, 0 failed.
 - Reviewer verdict: approved.
 - Program: start it with `python log_report.py`; the tests started it the same way.
 
@@ -21,9 +21,15 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_large_file_read_as_stream | passed |
 | test_larger_window_merges_requests | passed |
 | test_long_gap_between_requests_handled | passed |
+| test_min_requests_above_count_drops_spike | passed |
+| test_min_requests_does_not_change_counts | passed |
+| test_min_requests_keeps_spike_at_minimum | passed |
+| test_min_requests_none_is_default | passed |
 | test_missing_file_raises_file_not_found | passed |
 | test_program_bad_window_exit_2 | passed |
 | test_program_escaped_quote_line_counted | passed |
+| test_program_min_requests_hides_small_spike | passed |
+| test_program_min_requests_keeps_spike_at_minimum | passed |
 | test_program_missing_file_exit_2 | passed |
 | test_program_no_future_warning | passed |
 | test_program_shows_all_three_results | passed |

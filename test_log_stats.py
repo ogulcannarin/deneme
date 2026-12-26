@@ -154,6 +154,29 @@ class AnalyzeTests(unittest.TestCase):
         self.assertEqual(r.total_requests, 8)
         self.assertEqual(r.spikes[0], (SPIKE_START, 7))
 
+    def test_min_requests_keeps_spike_at_minimum(self):
+        '''With min_requests=7 on windows 7,1,1,1,1 the spike of 7 is kept (7 is the minimum, inclusive) and spikes == [(971186100, 7)].'''
+        r = analyze_log(_write('min_keep', _window_lines([7, 1, 1, 1, 1])), min_requests=7)
+        self.assertEqual(r.spikes, [(SPIKE_START, 7)])
+
+    def test_min_requests_above_count_drops_spike(self):
+        '''With min_requests=8 on windows 7,1,1,1,1 the window of 7 is below the minimum, so spikes is empty.'''
+        r = analyze_log(_write('min_drop', _window_lines([7, 1, 1, 1, 1])), min_requests=8)
+        self.assertEqual(r.spikes, [])
+
+    def test_min_requests_none_is_default(self):
+        '''analyze_log with min_requests=None gives the same spikes as without the argument: spikes == [(971186100, 7)] for windows 7,1,1,1,1.'''
+        r = analyze_log(_write('min_none', _window_lines([7, 1, 1, 1, 1])), min_requests=None)
+        self.assertEqual(r.spikes, [(SPIKE_START, 7)])
+
+    def test_min_requests_does_not_change_counts(self):
+        '''With min_requests=100 on the 11-request data set, total_requests is 11, error_rate 0.0, ip_counts {10.0.0.1: 11} and unreadable_lines 0.'''
+        r = analyze_log(_write('min_counts', _window_lines([7, 1, 1, 1, 1])), min_requests=100)
+        self.assertEqual(r.total_requests, 11)
+        self.assertEqual(r.error_rate, 0.0)
+        self.assertEqual(dict(r.ip_counts), {'10.0.0.1': 11})
+        self.assertEqual(r.unreadable_lines, 0)
+
 
 class ProgramTests(unittest.TestCase):
     def test_program_shows_all_three_results(self):
@@ -207,6 +230,14 @@ class ProgramTests(unittest.TestCase):
     def test_program_no_future_warning(self):
         '''Running the program on a one-line log shows 'requests: 1' and no FutureWarning text.'''
         run_program(self, 'log_report.py', args=['access.log'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['requests: 1'], hides=['FutureWarning'])
+
+    def test_program_min_requests_keeps_spike_at_minimum(self):
+        '''With --min-requests 4 a spike window of 13:55:00 with 4 requests is still shown as 'spike window_start=2000-10-10 13:55:00 UTC count=4'.'''
+        run_program(self, 'log_report.py', args=['access.log', '--min-requests', '4'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:03 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['spike window_start=2000-10-10 13:55:00 UTC count=4'])
+
+    def test_program_min_requests_hides_small_spike(self):
+        '''With --min-requests 5 the same log shows 'requests: 5' and does not show 'spike window_start' because the window of 4 requests is below the minimum.'''
+        run_program(self, 'log_report.py', args=['access.log', '--min-requests', '5'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:55:03 +0000] "GET /a HTTP/1.1" 200 100\n10.0.0.1 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, shows=['requests: 5'], hides=['spike window_start'])
 
 
 if __name__ == '__main__':
