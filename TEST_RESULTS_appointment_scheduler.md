@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_appointment_scheduler.py`, the acceptance suite the task owner approved before any code was written (ts98bb1ef79f9a).
+- Tests: `test_appointment_scheduler.py`, the acceptance suite the task owner approved before any code was written (ts7d9eb8bc9b37).
 - Run: docker sandbox, `python -m unittest -v test_appointment_scheduler.py`.
-- Result: 28 passed, 0 failed.
+- Result: 37 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -19,6 +19,15 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_booking_exactly_equal_to_interval_accepted | passed |
 | test_booking_extending_past_interval_end_returns_none | passed |
 | test_booking_inside_availability_is_recorded | passed |
+| test_cancel_affects_only_named_employee | passed |
+| test_cancel_does_not_change_other_bookings | passed |
+| test_cancel_frees_span_for_book | passed |
+| test_cancel_frees_span_for_book_many | passed |
+| test_cancel_identifies_booking_by_utc_instant | passed |
+| test_cancel_keeps_availability | passed |
+| test_cancel_returns_none | passed |
+| test_cancel_then_book_gives_new_customer_record | passed |
+| test_cancelled_span_no_longer_blocks_overlap | passed |
 | test_conflict_moves_to_other_employee | passed |
 | test_different_zone_non_overlapping_accepted | passed |
 | test_employees_list_restricts_candidates | passed |

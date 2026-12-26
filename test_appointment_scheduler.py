@@ -13,7 +13,7 @@ def at(day, hour, minute=0, tz=UTC):
 
 class AvailabilityAndBookingTests(unittest.TestCase):
     def test_booking_inside_availability_is_recorded(self):
-        """A booking inside a free interval returns a record with customer, employee, start and end."""
+        "add_availability('alice',...) sonrası book('ann', False, start, end) boş olmayan, 'customer','employee','start','end' anahtarlı dict döndürmeli; değerler 'ann' ve 'alice' olmalı."
         s = Scheduler()
         s.add_availability('alice', at(1, 9), at(1, 12))
         rec = s.book('ann', False, at(1, 9), at(1, 10))
@@ -83,7 +83,7 @@ class AvailabilityAndBookingTests(unittest.TestCase):
         self.assertIsNone(s.book('ann', False, at(1, 9), at(1, 10)))
 
     def test_employees_list_restricts_candidates(self):
-        """With employees given, only the listed employees are considered; none free gives None."""
+        "book(..., employees=['bob']) yalnız listedeki çalışanları dikkate almalı ve 'employee' 'bob' olmalı; employees=['carol'] gibi uygun çalışan yoksa None dönmeli."
         s = Scheduler()
         s.add_availability('alice', at(1, 9), at(1, 12))
         s.add_availability('bob', at(1, 9), at(1, 12))
@@ -180,7 +180,7 @@ class OverlapTests(unittest.TestCase):
 
 class BookManyTests(unittest.TestCase):
     def test_results_in_input_order_with_none_for_unfree(self):
-        """book_many returns one result per request in input order; a request that cannot be booked gives None."""
+        "book_many, istek sırasıyla aynı uzunlukta bir liste döndürmeli; her kayıt 'customer' anahtarlı dict veya yerleştirilemeyen istek için None olmalı."
         s = Scheduler()
         s.add_availability('alice', at(1, 9), at(1, 10))
         res = s.book_many([('a', False, at(1, 9), at(1, 10)), ('b', False, at(1, 9), at(1, 10))])
@@ -190,7 +190,7 @@ class BookManyTests(unittest.TestCase):
         self.assertIsNone(res[1])
 
     def test_priority_served_before_regular_in_same_call(self):
-        """In one book_many call a priority request wins over an earlier regular request for the same time."""
+        "book_many((müşteri, öncelik_bayrağı, start, end) demetleri) çağrısında ('vip', True) isteği, önce gelen ('regular', False) isteğini geçmeli; sonuç 'customer' 'vip' olmalı."
         s = Scheduler()
         s.add_availability('alice', at(1, 9), at(1, 10))
         res = s.book_many([('regular', False, at(1, 9), at(1, 10)), ('vip', True, at(1, 9), at(1, 10))])
@@ -230,3 +230,88 @@ class BookManyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.book_many([('a', False, datetime(2030, 1, 1, 9), at(1, 10))])
 
+
+class CancelTests(unittest.TestCase):
+    def test_cancel_returns_none(self):
+        """cancel(employee, start, end) returns None after removing the booking."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10))
+        self.assertIsNone(s.cancel('alice', at(1, 9), at(1, 10)))
+
+    def test_cancel_frees_span_for_book(self):
+        "cancel('alice', start, end) sonrası book('bob', False, start, end, employees=['alice']) kayıt dönmeli; 'customer' 'bob', 'employee' 'alice' olmalı."
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        rec = s.book('bob', False, at(1, 9), at(1, 10), employees=['alice'])
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec['customer'], 'bob')
+        self.assertEqual(rec['employee'], 'alice')
+
+    def test_cancel_frees_span_for_book_many(self):
+        "cancel('alice', start, end) sonrası book_many([('bob', False, start, end, ['alice'])]) sonucunda 'customer' anahtarlı dolu kayıt dönmeli ve 'customer' 'bob' olmalı."
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        res = s.book_many([('bob', False, at(1, 9), at(1, 10), ['alice'])])
+        self.assertIsNotNone(res[0])
+        self.assertEqual(res[0]['customer'], 'bob')
+
+    def test_cancel_then_book_gives_new_customer_record(self):
+        "cancel('alice', start, end) sonrası book('cem', True, start, end) döndürdüğü kayıt 'customer' 'cem', 'start' ve 'end' değerlerini aynı UTC anlarıyla içermeli; iptal edilen 'ann' olmamalı."
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10))
+        s.cancel('alice', at(1, 9), at(1, 10))
+        rec = s.book('cem', True, at(1, 9), at(1, 10))
+        self.assertEqual(rec['customer'], 'cem')
+        self.assertEqual(rec['start'], at(1, 9))
+        self.assertEqual(rec['end'], at(1, 10))
+
+    def test_cancel_identifies_booking_by_utc_instant(self):
+        """cancel matches the booking by UTC instants, so the same span given in another zone cancels it."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 6, tz=UTC), at(1, 12, tz=UTC))
+        s.book('ann', False, at(1, 6, tz=UTC), at(1, 7, tz=UTC), employees=['alice'])
+        s.cancel('alice', at(1, 9, tz=PLUS3), at(1, 10, tz=PLUS3))
+        self.assertIsNotNone(s.book('bob', False, at(1, 6, tz=UTC), at(1, 7, tz=UTC), employees=['alice']))
+
+    def test_cancel_does_not_change_other_bookings(self):
+        """Cancelling one booking leaves the other bookings of that employee in place, still blocking overlaps."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.book('bob', False, at(1, 10), at(1, 11), employees=['alice'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        self.assertIsNone(s.book('cem', False, at(1, 10, 30), at(1, 10, 45), employees=['alice']))
+        self.assertIsNone(s.book('cem', False, at(1, 10), at(1, 11), employees=['alice']))
+
+    def test_cancel_affects_only_named_employee(self):
+        """Cancel frees the span only for the named employee; another employee's booking in that span still blocks."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.add_availability('bob', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['bob'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        self.assertIsNone(s.book('cem', False, at(1, 9), at(1, 10), employees=['bob']))
+        self.assertIsNotNone(s.book('cem', False, at(1, 9), at(1, 10), employees=['alice']))
+
+    def test_cancelled_span_no_longer_blocks_overlap(self):
+        """A cancelled booking no longer blocks an overlapping booking for the same employee."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        self.assertIsNotNone(s.book('bob', False, at(1, 9, 30), at(1, 10, 30), employees=['alice']))
+
+    def test_cancel_keeps_availability(self):
+        """Cancel does not change availability: a span outside the free interval is still refused after cancel."""
+        s = Scheduler()
+        s.add_availability('alice', at(1, 9), at(1, 12))
+        s.book('ann', False, at(1, 9), at(1, 10), employees=['alice'])
+        s.cancel('alice', at(1, 9), at(1, 10))
+        self.assertIsNone(s.book('bob', False, at(1, 8), at(1, 9), employees=['alice']))
