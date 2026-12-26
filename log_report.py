@@ -20,13 +20,21 @@ def main(argv: list[str] | None = None) -> None:
         default=60,
         help='window size in seconds (positive integer, default 60)',
     )
+    parser.add_argument(
+        '--min-requests',
+        type=int,
+        default=None,
+        help='minimum request count for a spike window (positive integer, optional)',
+    )
     args = parser.parse_args(argv)
 
     if args.window <= 0:
         parser.error('--window must be a positive integer')
+    if args.min_requests is not None and args.min_requests <= 0:
+        parser.error('--min-requests must be a positive integer')
 
     try:
-        stats = analyze_log(args.log_file, args.window)
+        stats = analyze_log(args.log_file, args.window, min_requests=args.min_requests)
     except FileNotFoundError:
         parser.error(f'no such file: {args.log_file}')
     except ValueError as exc:
