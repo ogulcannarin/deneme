@@ -358,7 +358,7 @@ class CartSummaryTests(unittest.TestCase):
         ])
 
     def test_summary_amount_yuvarlanmaz(self):
-        'Satir amount degeri adet x birim fiyattir ve yuvarlanmaz: 3 adet x 0.333 = Decimal(\'0.999\').'
+        "summary() dict'inin 'lines' anahtarındaki her satırın 'amount' değeri adet x birim fiyat olmalı, yuvarlanmadan; 3 x Decimal('0.333') için amount Decimal('0.999')."
         cart = Cart()
         cart.add_item('ust', 3, Decimal('0.333'))
         self.assertEqual(cart.summary()['lines'][0]['amount'], Decimal('0.999'))
@@ -382,7 +382,7 @@ class CartSummaryTests(unittest.TestCase):
         self.assertEqual(s['discount'], s['subtotal'] - s['total'])
 
     def test_summary_para_degerleri_decimal(self):
-        'summary() para degerleri (unit_price, amount, subtotal, discount, total) Decimal, quantity int olmali.'
+        "summary() dict'i 'lines' (satır dict'leri: 'unit_price', 'amount', 'quantity'), 'subtotal', 'discount', 'total' anahtarları içermeli; para alanları Decimal, 'quantity' int olmalı."
         cart = Cart()
         cart.add_item('elma', 2, Decimal('1.50'))
         cart.apply_discount(10)
@@ -402,6 +402,89 @@ class CartSummaryTests(unittest.TestCase):
         self.assertEqual(s['subtotal'], Decimal('0'))
         self.assertEqual(s['discount'], Decimal('0'))
         self.assertEqual(s['total'], Decimal('0'))
+
+
+class CartShippingTests(unittest.TestCase):
+    def test_kargo_varsayilan_sifir(self):
+        'Kargo ucreti verilmeden olusturulan sepette shipping_cost Decimal 0 ve grand_total urun toplamina esit olmali: 2 x 1.50 icin grand_total 3.00.'
+        cart = Cart()
+        cart.add_item('elma', 2, Decimal('1.50'))
+        self.assertEqual(cart.shipping_cost(), Decimal('0'))
+        self.assertEqual(cart.grand_total(), Decimal('3.00'))
+
+    def test_kargo_esik_altinda_ucret_alinir(self):
+        'Sepet tutari esik olan 100 altindayken shipping_cost verilen ucret 12.50 olmali (1 x 50.00 sepette).'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('50.00'))
+        self.assertEqual(cart.shipping_cost(), Decimal('12.50'))
+
+    def test_kargo_esik_ustunde_bedava(self):
+        'Sepet tutari esigin ustundeyse (100.01 ve 150.00 icin) shipping_cost Decimal 0 olmali.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('100.01'))
+        self.assertEqual(cart.shipping_cost(), Decimal('0'))
+        other = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        other.add_item('elma', 1, Decimal('150.00'))
+        self.assertEqual(other.shipping_cost(), Decimal('0'))
+
+    def test_kargo_esik_esitinde_ucret_alinir(self):
+        'Sepet tutari esige tam esitken (1 x 100.00, esik 100) kargo bedava degil, ucret 12.50 olmali.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('100.00'))
+        self.assertEqual(cart.shipping_cost(), Decimal('12.50'))
+
+    def test_kargo_esik_indirimden_sonra_olculur(self):
+        'Esik karsilastirmasi indirimden sonraki toplamla yapilir: 150.00 %50 indirimle 75.00 olur ve ucret 12.50; 110.00 %5 indirimle 104.50 olur ve kargo 0.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('150.00'))
+        cart.apply_discount(50)
+        self.assertEqual(cart.shipping_cost(), Decimal('12.50'))
+        other = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        other.add_item('elma', 1, Decimal('110.00'))
+        other.apply_discount(5)
+        self.assertEqual(other.shipping_cost(), Decimal('0'))
+
+    def test_kargo_esiksiz_her_zaman_ucret(self):
+        'Esik verilmeyen sepette tutar ne olursa olsun shipping_cost verilen ucret 12.50 olmali (1 x 500.00 icin).'
+        cart = Cart(shipping_fee=Decimal('12.50'))
+        cart.add_item('elma', 1, Decimal('500.00'))
+        self.assertEqual(cart.shipping_cost(), Decimal('12.50'))
+
+    def test_total_kargodan_etkilenmez(self):
+        'Kargo ucreti tanimliyken total() degismez: 1 x 50.00 sepette total 50.00 ve items ayni kalir; kargo yalnizca shipping_cost ve grand_total ile gelir.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('50.00'))
+        self.assertEqual(cart.total(), Decimal('50.00'))
+        self.assertEqual(cart.items(), [('elma', 1, Decimal('50.00'))])
+
+    def test_grand_total_urun_arti_kargo(self):
+        'grand_total urun toplamini ve kargoyu toplar: 1 x 50.00 ve ucret 12.50 icin 62.50 olmali.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('50.00'))
+        self.assertEqual(cart.grand_total(), Decimal('62.50'))
+
+    def test_grand_total_esik_ustunde_urun_toplami(self):
+        'Esik ustunde grand_total kargo olmadan urun toplamina esit olmali: 1 x 150.00 icin 150.00.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('150.00'))
+        self.assertEqual(cart.grand_total(), Decimal('150.00'))
+
+    def test_grand_total_iki_basamaga_yuvarlanir(self):
+        'grand_total 2 ondaliga yarim yukari yuvarlanir: urun 10.00 ve ucret 0.005 icin 10.005 -> 10.01.'
+        cart = Cart(shipping_fee=Decimal('0.005'))
+        cart.add_item('elma', 1, Decimal('10.00'))
+        self.assertEqual(cart.grand_total(), Decimal('10.01'))
+
+    def test_kargo_sepeti_degistirmez(self):
+        'shipping_cost ve grand_total sepeti degistirmez: cagrilardan sonra items ve total ayni kalir.'
+        cart = Cart(shipping_fee=Decimal('12.50'), free_shipping_threshold=Decimal('100'))
+        cart.add_item('elma', 1, Decimal('50.00'))
+        before_items = cart.items()
+        before_total = cart.total()
+        cart.shipping_cost()
+        cart.grand_total()
+        self.assertEqual(cart.items(), before_items)
+        self.assertEqual(cart.total(), before_total)
 
 
 if __name__ == '__main__':
