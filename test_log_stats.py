@@ -1,0 +1,144 @@
+import unittest
+from log_stats import analyze_log
+from program_runner import run_program
+
+PATH_PREFIX = '/tmp/la_test_'
+SPIKE_START = 971186100
+
+
+def _line(ip, hh, mm, ss, status):
+    return '%s - - [10/Oct/2000:%02d:%02d:%02d +0000] "GET /x HTTP/1.1" %d 100\n' % (ip, hh, mm, ss, status)
+
+
+def _write(name, lines):
+    path = PATH_PREFIX + name + '.log'
+    with open(path, 'w') as f:
+        f.writelines(lines)
+    return path
+
+
+def _window_lines(counts):
+    lines = []
+    for i, c in enumerate(counts):
+        for k in range(c):
+            lines.append(_line('10.0.0.1', 13, 55 + i, k, 200))
+    return lines
+
+
+class AnalyzeTests(unittest.TestCase):
+    def test_error_rate_counts_only_5xx(self):
+        '''Error rate is the share of 5xx responses over all requests: 2 of 5 requests (500, 503) gives 0.4; 404 and 301 are not errors.'''
+        lines = [_line('10.0.0.1', 13, 0, 0, 200), _line('10.0.0.1', 13, 0, 1, 404),
+                 _line('10.0.0.1', 13, 0, 2, 500), _line('10.0.0.1', 13, 0, 3, 503),
+                 _line('10.0.0.1', 13, 0, 4, 301)]
+        r = analyze_log(_write('rate', lines))
+        self.assertAlmostEqual(r.error_rate, 0.4)
+
+    def test_error_rate_zero_without_5xx(self):
+        '''When no request has a 5xx status (only 200 and 404), the error rate is 0.0.'''
+        lines = [_line('10.0.0.1', 13, 0, 0, 200), _line('10.0.0.1', 13, 0, 1, 404)]
+        r = analyze_log(_write('zero', lines))
+        self.assertEqual(r.error_rate, 0.0)
+
+    def test_total_requests_counts_all(self):
+        '''total_requests is the number of request lines in the file: 11 for the spike data set.'''
+        r = analyze_log(_write('total', _window_lines([7, 1, 1, 1, 1])))
+        self.assertEqual(r.total_requests, 11)
+
+    def test_ip_counts_per_address(self):
+        '''ip_counts maps each IP address to its request count: two requests from 10.0.0.1 and one from 10.0.0.2.'''
+        lines = [_line('10.0.0.1', 13, 0, 0, 200), _line('10.0.0.2', 13, 0, 1, 200),
+                 _line('10.0.0.1', 13, 0, 2, 200)]
+        r = analyze_log(_write('ips', lines))
+        self.assertEqual(dict(r.ip_counts), {'10.0.0.1': 2, '10.0.0.2': 1})
+
+    def test_spike_reported_above_three_times_average(self):
+        '''A window with 7 requests when the windows have counts 7,1,1,1,1 (average 2.2, factor 3) is reported as spikes == [(971186100, 7)].'''
+        r = analyze_log(_write('spike', _window_lines([7, 1, 1, 1, 1])))
+        self.assertEqual(r.spikes, [(SPIKE_START, 7)])
+
+    def test_spike_not_reported_at_exactly_three_times(self):
+        '''With window counts 6,1,1,1,1 (average 2) a window of 6 is exactly 3 times the average, not more, so spikes is empty.'''
+        r = analyze_log(_write('nospike', _window_lines([6, 1, 1, 1, 1])))
+        self.assertEqual(r.spikes, [])
+
+    def test_spike_window_starts_aligned_to_minute_by_default(self):
+        '''With the default window of 60 seconds, a spike window starts at the minute boundary: epoch 971186100 for 13:55:00 UTC.'''
+        r = analyze_log(_write('default', _window_lines([7, 1, 1, 1, 1])))
+        self.assertEqual(r.spikes[0][0], SPIKE_START)
+
+    def test_larger_window_merges_requests(self):
+        '''With window_seconds 3600 the requests from 13:55 to 13:59 fall into one window, so there is no spike and spikes is empty.'''
+        r = analyze_log(_write('hour', _window_lines([7, 1, 1, 1, 1])), 3600)
+        self.assertEqual(r.spikes, [])
+
+    def test_window_seconds_one_accepted(self):
+        '''window_seconds 1 is a valid positive integer: analyze_log returns the total of 11 requests.'''
+        r = analyze_log(_write('one', _window_lines([7, 1, 1, 1, 1])), 1)
+        self.assertEqual(r.total_requests, 11)
+
+    def test_window_seconds_zero_is_value_error(self):
+        '''window_seconds 0 raises ValueError.'''
+        path = _write('zero_w', _window_lines([1]))
+        with self.assertRaises(ValueError):
+            analyze_log(path, 0)
+
+    def test_window_seconds_negative_is_value_error(self):
+        '''window_seconds -5 raises ValueError.'''
+        path = _write('neg_w', _window_lines([1]))
+        with self.assertRaises(ValueError):
+            analyze_log(path, -5)
+
+    def test_missing_file_raises_file_not_found(self):
+        '''A path that does not exist raises FileNotFoundError.'''
+        with self.assertRaises(FileNotFoundError):
+            analyze_log('/tmp/la_test_no_such_file_xyz.log')
+
+    def test_large_file_read_as_stream(self):
+        '''A 30000-line file is analysed completely: total 30000, error rate 0.1 (every 10th line is 500), one IP with 30000 requests.'''
+        lines = []
+        for i in range(30000):
+            status = 500 if i % 10 == 0 else 200
+            lines.append(_line('10.0.0.1', 13, (i // 60) % 60, i % 60, status))
+        r = analyze_log(_write('large', lines))
+        self.assertEqual(r.total_requests, 30000)
+        self.assertAlmostEqual(r.error_rate, 0.1)
+        self.assertEqual(dict(r.ip_counts), {'10.0.0.1': 30000})
+
+
+class ProgramTests(unittest.TestCase):
+    def test_program_shows_all_three_results(self):
+        '''One run on an 11-line log shows 'requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests' and 'spike window_start=971186100 count=7'.'''
+        run_program(self, 'log_report.py', args=['access.log'], files={'access.log': ('10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:03 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:04 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:05 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:06 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:56:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:57:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:58:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.3 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n')}, shows=['requests: 11', 'error rate: 27.3%', '10.0.0.1: 7 requests', '10.0.0.2: 3 requests', 'spike window_start=971186100 count=7'])
+
+    def test_program_window_option_merges_requests(self):
+        '''With --window 3600 the same 11-line log has no spike: the output shows 'requests: 11' and does not show 'spike window_start'.'''
+        run_program(self, 'log_report.py', args=['access.log', '--window', '3600'], files={'access.log': ('10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:01 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:02 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:03 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:04 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:05 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.1 - - [10/Oct/2000:13:55:06 +0000] "GET /a HTTP/1.1" 503 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:56:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:57:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.2 - - [10/Oct/2000:13:58:00 +0000] "GET /a HTTP/1.1" 200 100\n'
+            '10.0.0.3 - - [10/Oct/2000:13:59:00 +0000] "GET /a HTTP/1.1" 200 100\n')}, shows=['requests: 11'], hides=['spike window_start'])
+
+    def test_program_missing_file_exit_2(self):
+        '''A log path that does not exist shows 'no such file' and ends with exit code 2.'''
+        run_program(self, 'log_report.py', args=['missing.log'], exit_code=2, shows=['no such file'])
+
+    def test_program_bad_window_exit_2(self):
+        '''--window 0 is not a positive integer: the program ends with exit code 2.'''
+        run_program(self, 'log_report.py', args=['access.log', '--window', '0'], files={'access.log': '10.0.0.1 - - [10/Oct/2000:13:55:00 +0000] "GET /a HTTP/1.1" 200 100\n'}, exit_code=2)
