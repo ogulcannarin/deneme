@@ -50,3 +50,26 @@ export function parseLine(line: string): string[] {
   }
   return fields;
 }
+
+/**
+ * Formats fields as one CSV line that parseLine reads back as the same fields.
+ * - A field containing a comma or a double quote is wrapped in double quotes,
+ *   with each inner double quote doubled.
+ * - A lone empty field is written as "" so the line is not lost.
+ * - A field containing a newline cannot be represented: RangeError.
+ */
+export function formatLine(fields: string[]): string {
+  const parts: string[] = fields.map((f) => {
+    if (f.includes("\n")) {
+      throw new RangeError("field contains a newline character");
+    }
+    if (f.includes(",") || f.includes('"')) {
+      return '"' + f.split('"').join('""') + '"';
+    }
+    return f;
+  });
+  if (fields.length === 1 && fields[0] === "") {
+    return '""';
+  }
+  return parts.join(",");
+}
