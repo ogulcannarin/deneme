@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `lesson_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts0f7d7d099214).
+- Tests: `lesson_record.test.ts`, the acceptance suite the task owner approved before any code was written (ts9bcf21825cc7).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 61 passed, 0 failed.
+- Result: 72 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -57,6 +57,17 @@ Written by the delivery server from the recorded test run, not by the coding age
 | LessonService > openLesson geçersiz kod için RangeError fırlatır | passed |
 | LessonService > schedule hiç dersi olmayan öğrenci için boş dizi döndürür | passed |
 | LessonService > schedule öğrencinin derslerini kodlarına göre sıralı döndürür | passed |
+| LessonService setSeats > açılmış dersin koltuk sayısı setSeats ile artırılabilir | passed |
+| LessonService setSeats > açılmış dersin koltuk sayısı setSeats ile azaltılabilir | passed |
+| LessonService setSeats > kayıtlı öğrenci sayısına eşit koltuk sayısı kabul edilir | passed |
+| LessonService setSeats > kayıtlı öğrenci sayısının altındaki koltuk sayısı RangeError fırlatır ve koltuk ile kayıtlar de | passed |
+| LessonService setSeats > setSeats 0, negatif veya tam sayı olmayan değeri RangeError ile reddeder ve koltuk sayısı değiş | passed |
+| LessonService setSeats > setSeats açılmamış ders için NotFoundError fırlatır | passed |
+| LessonService setSeats > setSeats dersin kodunu, başlığını ve kayıtlı öğrencilerini değiştirmez | passed |
+| LessonService setSeats > setSeats ile artırılan koltuk sayısı yeni öğrenci kaydına izin verir ve sonrası dolu derste Ran | passed |
+| LessonService setSeats > setSeats koltuk sayısını tam 1 olarak kabul eder | passed |
+| LessonService setSeats > setSeats sonrası snapshot yeni koltuk sayısını gösterir | passed |
+| LessonService setSeats > setSeats yalnız hedef dersin koltuk sayısını değiştirir | passed |
 | LessonService transfer > NotFoundError durumunda iki dersin kayıtları değişmez | passed |
 | LessonService transfer > RangeError durumunda iki dersin kayıtları değişmez | passed |
 | LessonService transfer > fromCode dersi yoksa transfer NotFoundError fırlatır | passed |

@@ -384,3 +384,90 @@ describe('LessonService transfer', () => {
     expect(service.schedule('ali')).toEqual(['AAA101', 'AAA102', 'AAA103']);
   });
 });
+
+describe('LessonService setSeats', () => {
+  it('açılmış dersin koltuk sayısı setSeats ile artırılabilir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 2);
+    service.setSeats('AAA100', 5);
+    expect(service.freeSeats('AAA100')).toBe(5);
+    expect(service.repo.get('AAA100').seats).toBe(5);
+  });
+  it('açılmış dersin koltuk sayısı setSeats ile azaltılabilir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 5);
+    service.enroll('AAA100', 'ali');
+    service.setSeats('AAA100', 2);
+    expect(service.freeSeats('AAA100')).toBe(1);
+    expect(service.repo.get('AAA100').seats).toBe(2);
+  });
+  it('kayıtlı öğrenci sayısına eşit koltuk sayısı kabul edilir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA100', 'veli');
+    service.setSeats('AAA100', 2);
+    expect(service.freeSeats('AAA100')).toBe(0);
+    expect(service.repo.get('AAA100').seats).toBe(2);
+  });
+  it('kayıtlı öğrenci sayısının altındaki koltuk sayısı RangeError fırlatır ve koltuk ile kayıtlar değişmez', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA100', 'veli');
+    const before = service.repo.snapshot();
+    expect(() => service.setSeats('AAA100', 1)).toThrow(RangeError);
+    expect(service.repo.snapshot()).toBe(before);
+  });
+  it('setSeats 0, negatif veya tam sayı olmayan değeri RangeError ile reddeder ve koltuk sayısı değişmez', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    for (const seats of [0, -1, 1.5]) {
+      expect(() => service.setSeats('AAA100', seats)).toThrow(RangeError);
+    }
+    expect(service.repo.get('AAA100').seats).toBe(3);
+  });
+  it('setSeats koltuk sayısını tam 1 olarak kabul eder', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 3);
+    service.setSeats('AAA100', 1);
+    expect(service.repo.get('AAA100').seats).toBe(1);
+  });
+  it('setSeats açılmamış ders için NotFoundError fırlatır', () => {
+    const service = new LessonService(new LessonRepo());
+    expect(() => service.setSeats('AAA100', 3)).toThrow(NotFoundError);
+  });
+  it('setSeats sonrası snapshot yeni koltuk sayısını gösterir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 2);
+    service.setSeats('AAA100', 4);
+    expect(service.repo.snapshot()).toBe(`{"lessons":[{"code":"AAA100","seats":4,"students":[],"title":"A"}]}`);
+  });
+  it('setSeats ile artırılan koltuk sayısı yeni öğrenci kaydına izin verir ve sonrası dolu derste RangeError fırlatır', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 1);
+    service.setSeats('AAA100', 2);
+    service.enroll('AAA100', 'ali');
+    service.enroll('AAA100', 'veli');
+    expect(service.repo.students('AAA100')).toEqual(['ali', 'veli']);
+    expect(() => service.enroll('AAA100', 'can')).toThrow(RangeError);
+  });
+  it('setSeats dersin kodunu, başlığını ve kayıtlı öğrencilerini değiştirmez', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'Algoritma', 3);
+    service.enroll('AAA100', 'ali');
+    service.setSeats('AAA100', 5);
+    const lesson = service.repo.get('AAA100');
+    expect(lesson.code).toBe('AAA100');
+    expect(lesson.title).toBe('Algoritma');
+    expect(service.repo.students('AAA100')).toEqual(['ali']);
+  });
+  it('setSeats yalnız hedef dersin koltuk sayısını değiştirir', () => {
+    const service = new LessonService(new LessonRepo());
+    service.openLesson('AAA100', 'A', 2);
+    service.openLesson('AAA101', 'B', 2);
+    service.setSeats('AAA100', 4);
+    expect(service.freeSeats('AAA100')).toBe(4);
+    expect(service.freeSeats('AAA101')).toBe(2);
+  });
+});

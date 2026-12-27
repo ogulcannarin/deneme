@@ -1,4 +1,4 @@
-import { Lesson } from "./lesson_record";
+import { Lesson, assertSeatCount } from "./lesson_record";
 import { LessonRepo } from "./lesson_repo";
 
 const MAX_LESSONS_PER_STUDENT = 3;
@@ -53,6 +53,16 @@ export class LessonService {
   freeSeats(code: string): number {
     const lesson = this.repo.get(code);
     return Math.max(0, lesson.seats - this.repo.students(code).length);
+  }
+
+  setSeats(code: string, seats: number): void {
+    const lesson = this.repo.get(code);
+    assertSeatCount(seats);
+    const enrolled = this.repo.students(code).length;
+    if (seats < enrolled) {
+      throw new RangeError("seats below enrolled student count");
+    }
+    lesson.seats = seats;
   }
 
   transfer(student: string, fromCode: string, toCode: string): void {
