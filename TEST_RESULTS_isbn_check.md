@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_isbn_check.py`, the acceptance suite the task owner approved before any code was written (ts4b1fd5761d81).
+- Tests: `test_isbn_check.py`, the acceptance suite the task owner approved before any code was written (ts3fbee777addb).
 - Run: docker sandbox, `python -m unittest -v test_isbn_check.py`.
-- Result: 35 passed, 0 failed.
+- Result: 44 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -31,8 +31,17 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_isbn10_harf_bosluk_red | passed |
 | test_isbn10_uzunluk_red | passed |
 | test_isbn13_girdi_isbn10_red | passed |
+| test_kurtarma_duz_13_hane | passed |
+| test_kurtarma_gecerli_sonuc | passed |
+| test_kurtarma_her_konumda_tire | passed |
+| test_kurtarma_ilk_hane | passed |
+| test_kurtarma_orta_hane | passed |
+| test_kurtarma_sifir_hane | passed |
+| test_kurtarma_son_hane | passed |
+| test_kurtarma_tireli_girdi | passed |
 | test_sadece_tire_gecersiz | passed |
 | test_son_hane_x_kabul | passed |
+| test_soru_isareti_gecersiz | passed |
 | test_str_olmayan_girdi_false | passed |
 | test_tek_hane_degisimi_gecersiz | passed |
 | test_tire_konumu_isbn10 | passed |

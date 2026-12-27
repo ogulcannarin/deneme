@@ -1,5 +1,5 @@
 import unittest
-from isbn_check import is_valid_isbn13, is_valid_isbn10, isbn10_to_isbn13
+from isbn_check import is_valid_isbn13, is_valid_isbn10, isbn10_to_isbn13, recover_isbn13
 
 
 class IsbnCheckTest(unittest.TestCase):
@@ -157,6 +157,46 @@ class IsbnCheckTest(unittest.TestCase):
         for bad in ['0306406153', '030640615', 'X306406152', '', '9780306406157']:
             with self.assertRaises(ValueError):
                 isbn10_to_isbn13(bad)
+
+    def test_kurtarma_son_hane(self):
+        '''recover_isbn13('978030640615?') okunmayan son haneyi 7 yapıp '9780306406157' döndürür.'''
+        self.assertEqual(recover_isbn13('978030640615?'), '9780306406157')
+
+    def test_kurtarma_ilk_hane(self):
+        '''recover_isbn13('?780306406157') ilk haneyi 9 yapıp '9780306406157' döndürür.'''
+        self.assertEqual(recover_isbn13('?780306406157'), '9780306406157')
+
+    def test_kurtarma_orta_hane(self):
+        '''recover_isbn13('97?0306406157') ortadaki haneyi 8 yapıp '9780306406157' döndürür.'''
+        self.assertEqual(recover_isbn13('97?0306406157'), '9780306406157')
+
+    def test_kurtarma_sifir_hane(self):
+        '''recover_isbn13('000000000000?') okunmayan haneyi 0 yapıp '0000000000000' döndürür.'''
+        self.assertEqual(recover_isbn13('000000000000?'), '0000000000000')
+
+    def test_kurtarma_tireli_girdi(self):
+        '''Tireli girdi '978-0-306-40615-?' için sonuç tiresiz '9780306406157' olur; tireler yok sayılır.'''
+        self.assertEqual(recover_isbn13('978-0-306-40615-?'), '9780306406157')
+
+    def test_kurtarma_her_konumda_tire(self):
+        '''Tireler her konumda yok sayılır: '9-7-8-0-3-0-6-4-0-6-1-5-?' için sonuç '9780306406157' olur.'''
+        self.assertEqual(recover_isbn13('9-7-8-0-3-0-6-4-0-6-1-5-?'), '9780306406157')
+
+    def test_kurtarma_duz_13_hane(self):
+        '''recover_isbn13 sonucu tiresiz, tam 13 rakamlı bir metindir.'''
+        result = recover_isbn13('978-0-306-40615-?')
+        self.assertEqual(len(result), 13)
+        self.assertTrue(result.isdigit())
+        self.assertNotIn('-', result)
+
+    def test_kurtarma_gecerli_sonuc(self):
+        '''recover_isbn13 sonucu her girdi için is_valid_isbn13 ile True döner.'''
+        for code in ['978030640615?', '?780306406157', '97?0306406157', '000000000000?', '9-7-8-0-3-0-6-4-0-6-1-5-?']:
+            self.assertIs(is_valid_isbn13(recover_isbn13(code)), True)
+
+    def test_soru_isareti_gecersiz(self):
+        '''is_valid_isbn13 '?' içeren '978030640615?' için False döner; kurtarma bu davranışı değiştirmez.'''
+        self.assertIs(is_valid_isbn13('978030640615?'), False)
 
 
 if __name__ == '__main__':
