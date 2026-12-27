@@ -30,7 +30,7 @@ class ExpenseStoreTests(unittest.TestCase):
         self.assertEqual(store.entries()[0][2], 'kahve ve simit')
 
     def test_ay_toplami_yalnizca_o_ayi_toplar(self):
-        "add(tutar, açıklama, tarih) tarihi 'YYYY-MM-DD' ve tutarı '12,50' gibi virgül ondalıklı metin alır; month_total(yıl, ay) yalnızca o ayın harcamalarını Decimal olarak toplar."
+        "add(tutar, aciklama, tarih) with tutar like '12,50' and tarih 'YYYY-AA-GG'; month_total(yil, ay) returns a Decimal summing only expenses dated in that month (other months excluded)."
         store = ExpenseStore(new_path())
         store.add('12,50', 'kahve', '2024-03-05')
         store.add('4,25', 'ekmek', '2024-03-31')
@@ -121,6 +121,46 @@ class ExpenseStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.add(bad, 'x', '2024-03-05')
 
+    def test_en_buyuk_sayisal_sirala(self):
+        "Harcamalar 2024-03-05 12,50 kahve, 06 7,25 otobus, 07 1.250,00 kira, 08 120,00 market eklenir; largest(2024, 3, 4) 1.250,00, 120,00, 12,50, 7,25 sırasıyla (tarih, tutar, açıklama) döner."
+        store = ExpenseStore(new_path())
+        store.add('12,50', 'kahve', '2024-03-05')
+        store.add('7,25', 'otobus', '2024-03-06')
+        store.add('1.250,00', 'kira', '2024-03-07')
+        store.add('120,00', 'market', '2024-03-08')
+        self.assertEqual(store.largest(2024, 3, 4), [('2024-03-07', '1.250,00', 'kira'), ('2024-03-08', '120,00', 'market'), ('2024-03-05', '12,50', 'kahve'), ('2024-03-06', '7,25', 'otobus')])
+
+    def test_en_buyuk_istenen_sayi_kadar_doner(self):
+        "largest(2024, 3, 2) tam 2 demet döndürmeli: tutarı en büyük iki Mart 2024 harcaması, ('2024-03-06', '1.250,00', 'kira') ve ('2024-03-07', '120,00', 'market') sırasıyla."
+        store = ExpenseStore(new_path())
+        store.add('12,50', 'kahve', '2024-03-05')
+        store.add('1.250,00', 'kira', '2024-03-06')
+        store.add('120,00', 'market', '2024-03-07')
+        result = store.largest(2024, 3, 2)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result, [('2024-03-06', '1.250,00', 'kira'), ('2024-03-07', '120,00', 'market')])
+
+    def test_en_buyuk_az_harcama_hepsini_doner(self):
+        "add('12,50', 'kahve', '2024-03-05'), add('7,25', 'otobus', '2024-03-06') sonrası largest(2024, 3, 3) bu 2 demetin tamamını döner."
+        store = ExpenseStore(new_path())
+        store.add('12,50', 'kahve', '2024-03-05')
+        store.add('7,25', 'otobus', '2024-03-06')
+        self.assertEqual(len(store.largest(2024, 3, 3)), 2)
+
+    def test_en_buyuk_yalniz_o_ay(self):
+        "add('500,00', 'nisan', '2024-04-01'), add('900,00', 'eski', '2023-03-05'), add('12,50', 'kahve', '2024-03-05') sonrası largest(2024, 3, 10) yalnızca ('2024-03-05', '12,50', 'kahve') döner."
+        store = ExpenseStore(new_path())
+        store.add('500,00', 'nisan', '2024-04-01')
+        store.add('900,00', 'eski', '2023-03-05')
+        store.add('12,50', 'kahve', '2024-03-05')
+        self.assertEqual(store.largest(2024, 3, 10), [('2024-03-05', '12,50', 'kahve')])
+
+    def test_en_buyuk_tutari_metin_olarak_doner(self):
+        "add('1.250,00', 'kira', '2024-03-07') sonrası largest(2024, 3, 1) tek demet ('2024-03-07', '1.250,00', 'kira') döner; tutar metin kalır."
+        store = ExpenseStore(new_path())
+        store.add('1.250,00', 'kira', '2024-03-07')
+        self.assertEqual(store.largest(2024, 3, 1), [('2024-03-07', '1.250,00', 'kira')])
+
 
 class HarcamaProgramTests(unittest.TestCase):
     def test_listele_kaydedilen_harcamayi_gosterir(self):
@@ -184,7 +224,7 @@ class HarcamaProgramTests(unittest.TestCase):
         run_program(self, "harcama.py", args=["listele"], shows=["1.250,00 kira"])
 
     def test_toplam_verilen_ay_o_ayi_gosterir(self):
-        "toplam 2024-03 ile harcamalar.txt'de 2024-03 harcamaları (12,50 ve 7,25) ve 2024-04 harcaması (100,00) varken '2024-03 ayının toplamı: 19,75' gösterir; 'Bu ayın toplamı' yazmaz."
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}; toplam 2024-03: Mart'ta 12,50 ve 7,25, Nisan'da 100,00 varken '2024-03 ayının toplamı: 19,75' gösterir; 'Bu ayın toplamı' yazmaz."
         run_program(self, "harcama.py", args=["toplam", "2024-03"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "7,25", "aciklama": "otobus"}\n{"tarih": "2024-04-01", "tutar": "100,00", "aciklama": "kira"}\n'}, shows=["2024-03 ayının toplamı: 19,75"], hides=["Bu ayın toplamı", "119,75"])
 
     def test_toplam_gelecek_ay_sifir_gosterir(self):
@@ -192,7 +232,7 @@ class HarcamaProgramTests(unittest.TestCase):
         run_program(self, "harcama.py", args=["toplam", "2099-01"], shows=["2099-01 ayının toplamı: 0,00"])
 
     def test_toplam_gecmis_ay_yil_sinirini_toplar(self):
-        "toplam 2023-12 ile harcamalar.txt'de 2023-12-31 (5,00) ve 2024-01-01 (2,00) varken '2023-12 ayının toplamı: 5,00' gösterir; 2,00 ve 'Bu ayın toplamı' yazmaz."
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}; toplam 2023-12: 2023-12-31 5,00 ve 2024-01-01 2,00 varken '2023-12 ayının toplamı: 5,00' gösterir; 2,00 ve 'Bu ayın toplamı' yazmaz."
         run_program(self, "harcama.py", args=["toplam", "2023-12"], files={"harcamalar.txt": '{"tarih": "2023-12-31", "tutar": "5,00", "aciklama": "a"}\n{"tarih": "2024-01-01", "tutar": "2,00", "aciklama": "b"}\n'}, shows=["2023-12 ayının toplamı: 5,00"], hides=["2,00", "Bu ayın toplamı"])
 
     def test_toplam_harcamasiz_ay_sifir_gosterir(self):
@@ -204,3 +244,27 @@ class HarcamaProgramTests(unittest.TestCase):
         run_program(self, "harcama.py", args=["ekle", "12,50", "kahve"])
         run_program(self, "harcama.py", args=["toplam", "2024-03"], shows=["2024-03 ayının toplamı: 0,00"], hides=["12,50"])
         run_program(self, "harcama.py", args=["toplam"], shows=["Bu ayın toplamı: 12,50"])
+
+    def test_en_buyuk_en_buyukleri_gosterir(self):
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}. en-buyuk 2024-03 2: Mart'in en buyuk iki harcamasi (1.250,00 kira, 120,00 market) gosterilir; 12,50 kahve ve Nisan gorunmez."
+        run_program(self, "harcama.py", args=["en-buyuk", "2024-03", "2"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "1.250,00", "aciklama": "kira"}\n{"tarih": "2024-03-07", "tutar": "120,00", "aciklama": "market"}\n{"tarih": "2024-04-01", "tutar": "9.999,00", "aciklama": "tatil"}\n'}, shows=["2024-03-06 1.250,00 kira", "2024-03-07 120,00 market"], hides=["2024-03-05", "tatil"])
+
+    def test_en_buyuk_satir_bicimi(self):
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}. en-buyuk 2024-03 1: tek satir 2024-03-06 1.250,00 kira (listele ile ayni bicim); 120,00 market gorunmez."
+        run_program(self, "harcama.py", args=["en-buyuk", "2024-03", "1"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "1.250,00", "aciklama": "kira"}\n{"tarih": "2024-03-07", "tutar": "120,00", "aciklama": "market"}\n'}, shows=["2024-03-06 1.250,00 kira"], hides=["120,00 market"])
+
+    def test_en_buyuk_istenenden_az_varsa_hepsini_gosterir(self):
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}. en-buyuk 2024-03 10: Mart'ta 3 harcama varken ucunu de (12,50 kahve, 1.250,00 kira, 120,00 market) gosterir; Nisan 'tatil' gorunmez."
+        run_program(self, "harcama.py", args=["en-buyuk", "2024-03", "10"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "1.250,00", "aciklama": "kira"}\n{"tarih": "2024-03-07", "tutar": "120,00", "aciklama": "market"}\n{"tarih": "2024-04-01", "tutar": "9.999,00", "aciklama": "tatil"}\n'}, shows=["2024-03-05 12,50 kahve", "2024-03-06 1.250,00 kira", "2024-03-07 120,00 market"], hides=["tatil", "9.999,00"])
+
+    def test_en_buyuk_yalniz_secilen_ayi_gosterir(self):
+        "harcamalar.txt satirlari JSON {tarih, tutar, aciklama}. en-buyuk 2024-04 5: yalnizca Nisan'i (2024-04-01 9.999,00 tatil) gosterir; Mart'taki kira ve kahve gorunmez."
+        run_program(self, "harcama.py", args=["en-buyuk", "2024-04", "5"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "1.250,00", "aciklama": "kira"}\n{"tarih": "2024-04-01", "tutar": "9.999,00", "aciklama": "tatil"}\n'}, shows=["2024-04-01 9.999,00 tatil"], hides=["kira", "kahve"])
+
+    def test_en_buyuk_ay_zorunlu(self):
+        'en-buyuk komutunda ay verilmezse program hata verir ve cikis kodu 2 olur.'
+        run_program(self, "harcama.py", args=["en-buyuk"], exit_code=2)
+
+    def test_en_buyuk_gecersiz_ay_cikis_kodu_2(self):
+        'en-buyuk 2024-13 2 (gecersiz ay) hata ile biter; cikis kodu 2 olur.'
+        run_program(self, "harcama.py", args=["en-buyuk", "2024-13", "2"], exit_code=2)
