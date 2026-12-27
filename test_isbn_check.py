@@ -1,5 +1,5 @@
 import unittest
-from isbn_check import is_valid_isbn13
+from isbn_check import is_valid_isbn13, is_valid_isbn10, isbn10_to_isbn13
 
 
 class IsbnCheckTest(unittest.TestCase):
@@ -75,6 +75,88 @@ class IsbnCheckTest(unittest.TestCase):
         for value in ['', '-', 'abc', '0' * 50, '\n', None, 0, 1.5]:
             result = is_valid_isbn13(value)
             self.assertIsInstance(result, bool)
+
+    def test_gecerli_isbn10_kabul(self):
+        '''Tireli geçerli ISBN-10 "0-306-40615-2" için True döner (denetim toplamı 132, 11'e tam bölünür).'''
+        self.assertIs(is_valid_isbn10('0-306-40615-2'), True)
+
+    def test_tiresiz_isbn10_kabul(self):
+        '''Tiresiz geçerli ISBN-10 "0306406152" için True döner.'''
+        self.assertIs(is_valid_isbn10('0306406152'), True)
+
+    def test_son_hane_x_kabul(self):
+        '''Son karakteri X (değer 10) olan geçerli "080442957X" için True döner.'''
+        self.assertIs(is_valid_isbn10('080442957X'), True)
+
+    def test_yanlis_saglama_basamagi_red(self):
+        '''Denetim basamağı yanlış olan ISBN-10 "0306406153" için False döner.'''
+        self.assertIs(is_valid_isbn10('0306406153'), False)
+
+    def test_x_yanlis_saglama_red(self):
+        '''Son karakteri X olup denetim toplamı tutmayan "080442958X" için False döner.'''
+        self.assertIs(is_valid_isbn10('080442958X'), False)
+
+    def test_x_son_olmayan_konum_red(self):
+        '''X yalnızca son karakter olabilir: "X306406152" için False döner.'''
+        self.assertIs(is_valid_isbn10('X306406152'), False)
+
+    def test_isbn10_uzunluk_red(self):
+        '''9 veya 11 karakterli kodlar ve 13 haneli "9780306406157" için False döner.'''
+        self.assertIs(is_valid_isbn10('030640615'), False)
+        self.assertIs(is_valid_isbn10('03064061522'), False)
+        self.assertIs(is_valid_isbn10('9780306406157'), False)
+
+    def test_isbn10_harf_bosluk_red(self):
+        '''Son karakteri harf olan "030640615A" ve boşluk içeren "0306406 152" için False döner.'''
+        self.assertIs(is_valid_isbn10('030640615A'), False)
+        self.assertIs(is_valid_isbn10('0306406 152'), False)
+
+    def test_isbn10_arapca_rakam_red(self):
+        '''Son hanesi ASCII olmayan rakam (U+0667) olan ISBN-10 için False döner.'''
+        self.assertIs(is_valid_isbn10('030640615\u0667'), False)
+
+    def test_isbn10_bos_metin_red(self):
+        '''Boş metin ve yalnızca tirelerden oluşan kod için False döner.'''
+        self.assertIs(is_valid_isbn10(''), False)
+        self.assertIs(is_valid_isbn10('----------'), False)
+
+    def test_tire_konumu_isbn10(self):
+        '''ISBN-10'da tireler her konumda yok sayılır: "0-3-0-6-4-0-6-1-5-2" True döner.'''
+        self.assertIs(is_valid_isbn10('0-3-0-6-4-0-6-1-5-2'), True)
+
+    def test_isbn13_girdi_isbn10_red(self):
+        '''ISBN-13 olan "9780306406157" ISBN-10 olarak False döner.'''
+        self.assertIs(is_valid_isbn10('9780306406157'), False)
+
+    def test_donusum_ornek(self):
+        '''Geçerli ISBN-10 "0306406152" için sonuç "9780306406157" olur (978 öneki, yeni denetim hanesi).'''
+        self.assertEqual(isbn10_to_isbn13('0306406152'), '9780306406157')
+
+    def test_donusum_tireli_girdi(self):
+        '''Tireli "0-306-40615-2" girdisi de "9780306406157" üretir; sonuçta tire yoktur.'''
+        self.assertEqual(isbn10_to_isbn13('0-306-40615-2'), '9780306406157')
+
+    def test_donusum_x_ile(self):
+        '''Son karakteri X olan "080442957X" için sonuç tiresiz "9780804429573" olur.'''
+        self.assertEqual(isbn10_to_isbn13('080442957X'), '9780804429573')
+
+    def test_donusum_sifir_saglama(self):
+        '''Yeni denetim hanesi 0 çıkan "0000000043" için sonuç "9780000000040" olur.'''
+        self.assertEqual(isbn10_to_isbn13('0000000043'), '9780000000040')
+
+    def test_donusum_13_hane_gecerli(self):
+        '''Dönüşüm sonucu 13 rakamlı, 978 ile başlar ve is_valid_isbn13 ile geçerlidir.'''
+        result = isbn10_to_isbn13('0306406152')
+        self.assertEqual(len(result), 13)
+        self.assertTrue(result.isdigit())
+        self.assertTrue(result.startswith('978'))
+        self.assertIs(is_valid_isbn13(result), True)
+
+    def test_gecersiz_isbn10_donusum_valueerror(self):
+        '''Geçersiz ISBN-10 girdileri (yanlış denetim hanesi, kısa, X konumu hatalı, 13 haneli) ValueError fırlatır.'''
+        for bad in ['0306406153', '030640615', 'X306406152', '', '9780306406157']:
+            with self.assertRaises(ValueError):
+                isbn10_to_isbn13(bad)
 
 
 if __name__ == '__main__':
