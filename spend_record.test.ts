@@ -343,3 +343,142 @@ describe('SpendService', () => {
     expect(() => svc.largest(-1)).toThrow(RangeError);
   });
 });
+
+describe('SpendService bütçe', () => {
+  it('setBudget ile konan aylık bütçeyi aşan kategori overBudget ile, aşım tutarıyla (harcama eksi bütçe) listelenir', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([
+      { category: 'food', spentCents: 7000, budgetCents: 5000, overCents: 2000 },
+    ]);
+  });
+
+  it('harcama bütçeyi bir kuruş aşarsa kategori listelenir ve overCents 1 olur', () => {
+    const svc = service([[1, '2025-06-10', 'food', 5001]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([
+      { category: 'food', spentCents: 5001, budgetCents: 5000, overCents: 1 },
+    ]);
+  });
+
+  it('harcama bütçeye tam eşitse kategori overBudget listesinde yer almaz', () => {
+    const svc = service([[1, '2025-06-10', 'food', 5000]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('harcama bütçenin altındaysa kategori overBudget listesinde yer almaz', () => {
+    const svc = service([[1, '2025-06-10', 'food', 4999]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('bütçe konulmadan önceki aylar da dahil her aya uygulanır: 2025-03 harcaması 7000, bütçe 5000 ise 2025-03 için food 2000 aşar', () => {
+    const svc = service([[1, '2025-03-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-03')).toEqual([
+      { category: 'food', spentCents: 7000, budgetCents: 5000, overCents: 2000 },
+    ]);
+  });
+
+  it('bütçe bir kez konduktan sonra sonraki herhangi bir ayda da aynı aylık tutarla uygulanır', () => {
+    const svc = service([
+      [1, '2025-07-03', 'food', 6000],
+      [2, '2025-08-03', 'food', 5500],
+    ]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-07')).toEqual([
+      { category: 'food', spentCents: 6000, budgetCents: 5000, overCents: 1000 },
+    ]);
+    expect(svc.overBudget('2025-08')).toEqual([
+      { category: 'food', spentCents: 5500, budgetCents: 5000, overCents: 500 },
+    ]);
+  });
+
+  it('bütçe konduktan sonra o aya yapılan yeni bir harcama da overBudget a yansır', () => {
+    const svc = service([]);
+    svc.setBudget('food', 5000);
+    svc.record('2025-06-15', 'food', 6000);
+    expect(svc.overBudget('2025-06')).toEqual([
+      { category: 'food', spentCents: 6000, budgetCents: 5000, overCents: 1000 },
+    ]);
+  });
+
+  it('setBudget ikinci kez çağrılırsa yalnızca son verilen tutar geçerli olur', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    svc.setBudget('food', 9000);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('o ayda harcaması olmayan bütçeli kategori overBudget listesinde yer almaz', () => {
+    const svc = service([[1, '2025-06-10', 'rent', 100]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('birden fazla aşan kategori kategori adına göre artan sırada, her biri kendi bütçesine göre listelenir; aşmayan kategori listelenmez', () => {
+    const svc = service([
+      [1, '2025-06-10', 'food', 7000],
+      [2, '2025-06-11', 'rent', 3000],
+      [3, '2025-06-12', 'fun', 900],
+      [4, '2025-06-13', 'bills', 1200],
+    ]);
+    svc.setBudget('food', 5000);
+    svc.setBudget('rent', 2500);
+    svc.setBudget('fun', 1000);
+    svc.setBudget('bills', 1200);
+    expect(svc.overBudget('2025-06')).toEqual([
+      { category: 'food', spentCents: 7000, budgetCents: 5000, overCents: 2000 },
+      { category: 'rent', spentCents: 3000, budgetCents: 2500, overCents: 500 },
+    ]);
+  });
+
+  it('overBudget yalnızca istenen ayın harcamasına bakar; başka aydaki harcama sayılmaz', () => {
+    const svc = service([
+      [1, '2025-06-10', 'food', 3000],
+      [2, '2025-07-10', 'food', 9000],
+    ]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+    expect(svc.overBudget('2025-07')).toEqual([
+      { category: 'food', spentCents: 9000, budgetCents: 5000, overCents: 4000 },
+    ]);
+  });
+
+  it('hiç bütçe konulmamışsa overBudget boş dizi döndürür', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    expect(svc.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('overBudget ay biçimi geçersizse (2025-13, 2025-6, 2025-00) RangeError fırlatır', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    expect(() => svc.overBudget('2025-13')).toThrow(RangeError);
+    expect(() => svc.overBudget('2025-6')).toThrow(RangeError);
+    expect(() => svc.overBudget('2025-00')).toThrow(RangeError);
+  });
+
+  it('overBudget geçerli 2025-12 ayı için hata vermeden sonuç döndürür', () => {
+    const svc = service([[1, '2025-12-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-12')).toEqual([
+      { category: 'food', spentCents: 7000, budgetCents: 5000, overCents: 2000 },
+    ]);
+  });
+
+  it('bütçeler yalnızca bellekte tutulur: fromCsv ile geri okunan depoyla kurulan yeni SpendService bütçeleri taşımaz', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    svc.setBudget('food', 5000);
+    expect(svc.overBudget('2025-06').length).toBe(1);
+    const restored = new SpendService(SpendRepo.fromCsv(svc.repo.toCsv()));
+    expect(restored.overBudget('2025-06')).toEqual([]);
+  });
+
+  it('toCsv bütçeleri yazmaz: bütçe konulmuş servisin depo CSV çıktısı bütçe konulmadan öncekiyle aynıdır', () => {
+    const svc = service([[1, '2025-06-10', 'food', 7000]]);
+    const before = svc.repo.toCsv();
+    svc.setBudget('food', 5000);
+    expect(svc.repo.toCsv()).toBe(before);
+  });
+});
