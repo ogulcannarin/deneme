@@ -388,3 +388,94 @@ func TestPlaylist(t *testing.T) {
         }
     })
 }
+
+func TestFirstWithin(t *testing.T) {
+    t.Run("FirstWithin boş listede boş liste döndürür", func(t *testing.T) {
+        p := product.NewPlaylist()
+        got := p.FirstWithin(100)
+        if got == nil {
+            t.Fatalf("FirstWithin nil döndürdü")
+        }
+        if n := len(got.Titles()); n != 0 {
+            t.Errorf("boş listede sonuç uzunluğu 0 bekleniyordu, alınan %d", n)
+        }
+    })
+
+    t.Run("FirstWithin bütçe 0 iken hiç şarkı almaz", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60))
+        if n := len(p.FirstWithin(0).Titles()); n != 0 {
+            t.Errorf("bütçe 0 iken sonuç uzunluğu 0 bekleniyordu, alınan %d", n)
+        }
+    })
+
+    t.Run("FirstWithin toplam tam bütçeye eşitken tüm şarkıları alır", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 40))
+        if got := p.FirstWithin(100).Titles(); !sameStrings(got, []string{"A", "B"}) {
+            t.Errorf("FirstWithin(100) = %v, beklenen [A B]", got)
+        }
+    })
+
+    t.Run("FirstWithin tek şarkı tam bütçeye eşitken o şarkıyı alır", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60))
+        if got := p.FirstWithin(60).Titles(); !sameStrings(got, []string{"A"}) {
+            t.Errorf("FirstWithin(60) = %v, beklenen [A]", got)
+        }
+    })
+
+    t.Run("FirstWithin ilk şarkı bütçeyi aşıyorsa boş liste döndürür", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60))
+        if n := len(p.FirstWithin(59).Titles()); n != 0 {
+            t.Errorf("FirstWithin(59) sonuç uzunluğu 0 bekleniyordu, alınan %d", n)
+        }
+    })
+
+    t.Run("FirstWithin ilk sığmayan şarkıda durur ve sonraki sığan şarkıları almaz", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 200), mk(t, "C", "x", 10))
+        if got := p.FirstWithin(100).Titles(); !sameStrings(got, []string{"A"}) {
+            t.Errorf("FirstWithin(100) = %v, beklenen [A]", got)
+        }
+    })
+
+    t.Run("FirstWithin sonuç orijinal sıradaki şarkıların başlangıç parçasıdır", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 30), mk(t, "B", "x", 30), mk(t, "C", "x", 30), mk(t, "D", "x", 30))
+        if got := p.FirstWithin(70).Titles(); !sameStrings(got, []string{"A", "B"}) {
+            t.Errorf("FirstWithin(70) = %v, beklenen [A B]", got)
+        }
+    })
+
+    t.Run("FirstWithin sonucun TotalLength değeri bütçeyi aşmaz", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 30), mk(t, "C", "x", 50))
+        if got := p.FirstWithin(100).TotalLength(); got != "1:30" {
+            t.Errorf("FirstWithin(100).TotalLength() = %q, beklenen \"1:30\"", got)
+        }
+    })
+
+    t.Run("FirstWithin saniye birimini Song.Seconds ile aynı kabul eder", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 3599), mk(t, "B", "x", 1))
+        if got := p.FirstWithin(3599).Titles(); !sameStrings(got, []string{"A"}) {
+            t.Errorf("FirstWithin(3599) = %v, beklenen [A]", got)
+        }
+    })
+
+    t.Run("FirstWithin orijinal listeyi değiştirmez", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 30), mk(t, "C", "x", 50))
+        _ = p.FirstWithin(90)
+        if got := p.Titles(); !sameStrings(got, []string{"A", "B", "C"}) {
+            t.Errorf("FirstWithin sonrası Titles() = %v, beklenen [A B C]", got)
+        }
+        if got := p.TotalLength(); got != "2:20" {
+            t.Errorf("FirstWithin sonrası TotalLength() = %q, beklenen \"2:20\"", got)
+        }
+    })
+
+    t.Run("FirstWithin dönen listeye eklenen şarkı orijinal listeyi etkilemez", func(t *testing.T) {
+        p := build(t, mk(t, "A", "x", 60), mk(t, "B", "x", 30))
+        r := p.FirstWithin(100)
+        if err := r.Add(mk(t, "C", "x", 5)); err != nil {
+            t.Fatalf("sonuca Add hata verdi: %v", err)
+        }
+        if got := p.Titles(); !sameStrings(got, []string{"A", "B"}) {
+            t.Errorf("orijinal Titles() = %v, beklenen [A B]", got)
+        }
+    })
+}

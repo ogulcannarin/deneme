@@ -111,3 +111,21 @@ func (p *Playlist) TotalLength() string {
 	}
 	return fmt.Sprintf("%d:%02d:%02d", total/3600, (total%3600)/60, total%60)
 }
+
+// FirstWithin returns a new playlist with the songs from the start of this
+// playlist whose cumulative duration fits within the given number of seconds.
+// Selection stops at the first song that does not fit. The returned playlist
+// has its own slice, so the original list is never changed and changes to the
+// result do not affect the original.
+func (p *Playlist) FirstWithin(seconds int) *Playlist {
+	out := make([]Song, 0, len(p.songs))
+	total := 0
+	for _, e := range p.songs {
+		if total+e.Seconds > seconds {
+			break
+		}
+		total += e.Seconds
+		out = append(out, e)
+	}
+	return &Playlist{songs: out}
+}

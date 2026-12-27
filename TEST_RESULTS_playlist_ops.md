@@ -2,13 +2,24 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `playlist_ops_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (tsa6d7d8bae4c0).
+- Tests: `playlist_ops_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts2328fb96e37d).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 38 passed, 0 failed.
+- Result: 49 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
+| TestFirstWithin > FirstWithin boş listede boş liste döndürür | passed |
+| TestFirstWithin > FirstWithin bütçe 0 iken hiç şarkı almaz | passed |
+| TestFirstWithin > FirstWithin dönen listeye eklenen şarkı orijinal listeyi etkilemez | passed |
+| TestFirstWithin > FirstWithin ilk sığmayan şarkıda durur ve sonraki sığan şarkıları almaz | passed |
+| TestFirstWithin > FirstWithin ilk şarkı bütçeyi aşıyorsa boş liste döndürür | passed |
+| TestFirstWithin > FirstWithin orijinal listeyi değiştirmez | passed |
+| TestFirstWithin > FirstWithin saniye birimini Song.Seconds ile aynı kabul eder | passed |
+| TestFirstWithin > FirstWithin sonucun TotalLength değeri bütçeyi aşmaz | passed |
+| TestFirstWithin > FirstWithin sonuç orijinal sıradaki şarkıların başlangıç parçasıdır | passed |
+| TestFirstWithin > FirstWithin tek şarkı tam bütçeye eşitken o şarkıyı alır | passed |
+| TestFirstWithin > FirstWithin toplam tam bütçeye eşitken tüm şarkıları alır | passed |
 | TestPlaylist > Add aynı başlık ve sanatçıya sahip şarkıda ErrDuplicateSong döndürür | passed |
 | TestPlaylist > Add aynı başlıklı ama farklı sanatçılı şarkıya izin verir | passed |
 | TestPlaylist > Add listeye şarkıyı sona ekler | passed |
