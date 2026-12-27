@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `spend_record.test.ts`, the acceptance suite the task owner approved before any code was written (tsce138f5ec5bf).
+- Tests: `spend_record.test.ts`, the acceptance suite the task owner approved before any code was written (tse4045fc54b04).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 49 passed, 0 failed.
+- Result: 65 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -58,3 +58,19 @@ Written by the delivery server from the recorded test run, not by the coding age
 | SpendService > record note verilmezse not alanını boş metin yapar | passed |
 | SpendService > record virgül içeren note için RangeError fırlatır ve depoya kayıt eklemez | passed |
 | SpendService > record yeni id yi mevcut en büyük id + 1 yapar | passed |
+| SpendService bütçe > birden fazla aşan kategori kategori adına göre artan sırada, her biri kendi bütçesine göre listelen | passed |
+| SpendService bütçe > bütçe bir kez konduktan sonra sonraki herhangi bir ayda da aynı aylık tutarla uygulanır | passed |
+| SpendService bütçe > bütçe konduktan sonra o aya yapılan yeni bir harcama da overBudget a yansır | passed |
+| SpendService bütçe > bütçe konulmadan önceki aylar da dahil her aya uygulanır: 2025-03 harcaması 7000, bütçe 5000 ise 20 | passed |
+| SpendService bütçe > bütçeler yalnızca bellekte tutulur: fromCsv ile geri okunan depoyla kurulan yeni SpendService bütçe | passed |
+| SpendService bütçe > harcama bütçenin altındaysa kategori overBudget listesinde yer almaz | passed |
+| SpendService bütçe > harcama bütçeye tam eşitse kategori overBudget listesinde yer almaz | passed |
+| SpendService bütçe > harcama bütçeyi bir kuruş aşarsa kategori listelenir ve overCents 1 olur | passed |
+| SpendService bütçe > hiç bütçe konulmamışsa overBudget boş dizi döndürür | passed |
+| SpendService bütçe > o ayda harcaması olmayan bütçeli kategori overBudget listesinde yer almaz | passed |
+| SpendService bütçe > overBudget ay biçimi geçersizse (2025-13, 2025-6, 2025-00) RangeError fırlatır | passed |
+| SpendService bütçe > overBudget geçerli 2025-12 ayı için hata vermeden sonuç döndürür | passed |
+| SpendService bütçe > overBudget yalnızca istenen ayın harcamasına bakar; başka aydaki harcama sayılmaz | passed |
+| SpendService bütçe > setBudget ikinci kez çağrılırsa yalnızca son verilen tutar geçerli olur | passed |
+| SpendService bütçe > setBudget ile konan aylık bütçeyi aşan kategori overBudget ile, aşım tutarıyla (harcama eksi bütçe) | passed |
+| SpendService bütçe > toCsv bütçeleri yazmaz: bütçe konulmuş servisin depo CSV çıktısı bütçe konulmadan öncekiyle aynıdır | passed |
