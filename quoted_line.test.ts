@@ -149,3 +149,56 @@ describe('Table', () => {
     expect(t.filter('a', '')).toEqual([['', '1']]);
   });
 });
+
+describe('toCsv', () => {
+  it('toCsv: başlık satırı ardından her veri satırı sırasıyla, satırlar \n ile ayrılmış ve sonunda satır sonu olmadan döner', () => {
+    expect(new Table('a,b\n1,2\n3,4').toCsv()).toBe('a,b\n1,2\n3,4');
+  });
+
+  it('toCsv çıktısı yeniden new Table ile okunduğunda columns, rows, column ve filter sonuçları aynı kalır', () => {
+    const t = new Table('name,city,note\nAnn,Paris,"a,b"\nBob,"Ro""me", x');
+    const u = new Table(t.toCsv());
+    expect(u.columns()).toEqual(t.columns());
+    expect(u.rows()).toBe(t.rows());
+    expect(u.column('city')).toEqual(t.column('city'));
+    expect(u.filter('note', 'a,b')).toEqual(t.filter('note', 'a,b'));
+    expect(u.filter('city', 'Paris')).toEqual(t.filter('city', 'Paris'));
+  });
+
+  it('virgül içeren alan çift tırnak içine alınır ve virgül içeren alan çift tırnak içine alınır', () => {
+    expect(new Table('name,note\nx,"a,b"').toCsv()).toBe('name,note\nx,"a,b"');
+  });
+
+  it('çift tırnak içeren alan her çift tırnağı iki çift tırnak olarak yazılarak çift tırnak içine alınır', () => {
+    expect(new Table('a,b\nx,"say ""hi"""').toCsv()).toBe('a,b\nx,"say ""hi"""');
+  });
+
+  it('virgül içeren başlık adı çift tırnak içine alınır ve okununca aynı kalır', () => {
+    const t = new Table('"x,y",z\n1,2');
+    expect(t.toCsv()).toBe('"x,y",z\n1,2');
+    expect(new Table(t.toCsv()).columns()).toEqual(['x,y', 'z']);
+  });
+
+  it('alan değerleri baştaki ve sondaki boşlukları korur ve boş alan olduğu gibi yazılır', () => {
+    expect(new Table('a,b\n x ,y ').toCsv()).toBe('a,b\n x ,y ');
+    expect(new Table('a,b\n,1').toCsv()).toBe('a,b\n,1');
+  });
+
+  it('veri satırı olmayan tablonun toCsv sonucu yalnız başlık satırıdır', () => {
+    expect(new Table('a,b').toCsv()).toBe('a,b');
+  });
+
+  it('tek alanlı boş satır çift tırnak içinde yazılır ve okunduğunda satır kaybolmaz', () => {
+    const t = new Table('a\n""');
+    expect(t.rows()).toBe(1);
+    expect(t.toCsv()).toBe('a\n""');
+    expect(new Table(t.toCsv()).rows()).toBe(1);
+  });
+
+  it('toCsv tabloyu değiştirmez ve art arda çağrılar aynı sonucu verir', () => {
+    const t = new Table('a,b\n1,2');
+    expect(t.toCsv()).toBe(t.toCsv());
+    expect(t.rows()).toBe(1);
+    expect(t.columns()).toEqual(['a', 'b']);
+  });
+});

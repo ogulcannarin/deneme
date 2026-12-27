@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `quoted_line.test.ts`, the acceptance suite the task owner approved before any code was written (ts4eb221a55cf5).
+- Tests: `quoted_line.test.ts`, the acceptance suite the task owner approved before any code was written (tse88be530b959).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 32 passed, 0 failed.
+- Result: 41 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -42,3 +42,13 @@ Written by the delivery server from the recorded test run, not by the coding age
 | parseLine > tırnaklı alan içindeki iki çift tırnak tek bir çift tırnak karakteri üretir | passed |
 | parseLine > tırnaklı alan içindeki virgül alanı bölmez | passed |
 | parseLine > virgülle ayrılmış alanları sırayla bir dizi olarak döndürür | passed |
+| toCsv > alan değerleri baştaki ve sondaki boşlukları korur ve boş alan olduğu gibi yazılır | passed |
+| toCsv > tek alanlı boş satır çift tırnak içinde yazılır ve okunduğunda satır kaybolmaz | passed |
+| toCsv > toCsv tabloyu değiştirmez ve art arda çağrılar aynı sonucu verir | passed |
+| toCsv > toCsv çıktısı yeniden new Table ile okunduğunda columns, rows, column ve filter sonuçları aynı kalır | passed |
+| toCsv > toCsv: başlık satırı ardından her veri satırı sırasıyla, satırlar 
+ ile ayrılmış ve sonunda satır sonu olmadan d | passed |
+| toCsv > veri satırı olmayan tablonun toCsv sonucu yalnız başlık satırıdır | passed |
+| toCsv > virgül içeren alan çift tırnak içine alınır ve virgül içeren alan çift tırnak içine alınır | passed |
+| toCsv > virgül içeren başlık adı çift tırnak içine alınır ve okununca aynı kalır | passed |
+| toCsv > çift tırnak içeren alan her çift tırnağı iki çift tırnak olarak yazılarak çift tırnak içine alınır | passed |

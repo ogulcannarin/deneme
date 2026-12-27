@@ -1,4 +1,4 @@
-import { parseLine } from "./quoted_line";
+import { parseLine, formatLine } from "./quoted_line";
 
 /**
  * A table built from CSV text. The first line is the header; later empty
@@ -51,5 +51,17 @@ export class Table {
     return this.data
       .filter((row) => row[idx] === value)
       .map((row) => row.slice());
+  }
+
+  /**
+   * Serializes the table as CSV text: header line, then each data row,
+   * joined by newlines, with no trailing newline. Does not modify the table.
+   */
+  toCsv(): string {
+    const lines: string[] = [formatLine(this.header)];
+    for (const row of this.data) {
+      lines.push(formatLine(row));
+    }
+    return lines.join("\n");
   }
 }
