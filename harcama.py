@@ -1,4 +1,4 @@
-"""Komut satırı harcama takip programı: ekle, listele, toplam ve en-buyuk komutları."""
+"""Komut satırı harcama takip programı: ekle, taksit, listele, toplam ve en-buyuk komutları."""
 import argparse
 import datetime
 import os
@@ -50,6 +50,19 @@ def _toplam(store: ExpenseStore, ay: Optional[str]) -> None:
         print(f"{ay} ayının toplamı: {metin}")
 
 
+def _taksit_sayisi(metin: str) -> int:
+    try:
+        return int(metin)
+    except ValueError as hata:
+        raise ValueError(f"Taksit sayısı tam sayı olmalı: {metin!r}") from hata
+
+
+def _taksit(store: ExpenseStore, tutar: str, sayi: str, aciklama: str) -> None:
+    adet = _taksit_sayisi(sayi)
+    store.add_installments(tutar, aciklama, bugun().isoformat(), adet)
+    print("Taksitli harcama kaydedildi.")
+
+
 def _en_buyuk(store: ExpenseStore, ay: str, sayi: str) -> None:
     yil, ay_no = _ay_coz(ay)
     try:
@@ -73,6 +86,12 @@ def main() -> None:
     ekle = komutlar.add_parser("ekle", help="yeni harcama ekler")
     ekle.add_argument("tutar", help="örn. 12,50")
     ekle.add_argument("aciklama", nargs="+", help="harcama açıklaması")
+    taksit = komutlar.add_parser(
+        "taksit", help="tutarı taksitlere bölerek her aya ayrı harcama ekler"
+    )
+    taksit.add_argument("tutar", help="örn. 100,00")
+    taksit.add_argument("taksit_sayisi", help="taksit sayısı, örn. 3")
+    taksit.add_argument("aciklama", nargs="+", help="harcama açıklaması")
     komutlar.add_parser("listele", help="tüm harcamaları listeler")
     toplam_parser = komutlar.add_parser("toplam", help="bir ayın toplamını gösterir")
     toplam_parser.add_argument(
@@ -94,6 +113,9 @@ def main() -> None:
             aciklama = " ".join(args.aciklama)
             store.add(args.tutar, aciklama, bugun().isoformat())
             print("Harcama kaydedildi.")
+        elif args.komut == "taksit":
+            aciklama = " ".join(args.aciklama)
+            _taksit(store, args.tutar, args.taksit_sayisi, aciklama)
         elif args.komut == "listele":
             _listele(store)
         elif args.komut == "en-buyuk":

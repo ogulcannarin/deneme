@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_expense_store.py`, the acceptance suite the task owner approved before any code was written (ts3647fdfece6f).
+- Tests: `test_expense_store.py`, the acceptance suite the task owner approved before any code was written (ts6b10b767b0fa).
 - Run: docker sandbox, `python -m unittest -v test_expense_store.py`.
-- Result: 44 passed, 0 failed.
+- Result: 58 passed, 0 failed.
 - Reviewer verdict: approved.
 - Program: start it with `python harcama.py`; the tests started it the same way.
 
@@ -45,6 +45,20 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_program_binlik_ve_tamsayi_toplami | passed |
 | test_program_tamsayi_tutar_listelenir | passed |
 | test_program_yeni_tutar_kalici | passed |
+| test_taksit_ay_sonu_gunu | passed |
+| test_taksit_ay_toplamina_girer | passed |
+| test_taksit_aylara_bolunur | passed |
+| test_taksit_bu_ay_listelenir_ve_kalir | passed |
+| test_taksit_cok_kelimeli_aciklama | passed |
+| test_taksit_dosyada_kalir | passed |
+| test_taksit_gecersiz_sayi_valueerror | passed |
+| test_taksit_gecersiz_tutar_valueerror | passed |
+| test_taksit_harfli_sayi_cikis_kodu_2 | passed |
+| test_taksit_sayisi_sifir_cikis_kodu_2 | passed |
+| test_taksit_tek_taksit | passed |
+| test_taksit_toplam_yalniz_bu_ay_taksidi | passed |
+| test_taksit_toplami_tutara_esit | passed |
+| test_taksit_yil_gecisi | passed |
 | test_tamsayi_tutar_metni_saklanir | passed |
 | test_tek_ondalik_basamak_kabul_edilir | passed |
 | test_toplam_ay_ve_bugun_ayri | passed |
