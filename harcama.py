@@ -2,11 +2,14 @@
 import argparse
 import datetime
 import os
+import re
 from decimal import Decimal
+from typing import Optional
 
 from expense_store import ExpenseStore
 
 VARSAYILAN_DOSYA = "harcamalar.txt"
+_AY_DESENI = re.compile(r"([0-9]{4})-(0[1-9]|1[0-2])")
 
 
 def kayit_dosyasi() -> str:
@@ -15,6 +18,13 @@ def kayit_dosyasi() -> str:
 
 def bugun() -> datetime.date:
     return datetime.date.today()
+
+
+def _ay_coz(metin: str) -> tuple[int, int]:
+    eslesme = _AY_DESENI.fullmatch(metin)
+    if eslesme is None:
+        raise ValueError(f"Ay YYYY-AA biçiminde olmalı (örn. 2024-03): {metin!r}")
+    return int(eslesme.group(1)), int(eslesme.group(2))
 
 
 def _listele(store: ExpenseStore) -> None:
@@ -26,11 +36,18 @@ def _listele(store: ExpenseStore) -> None:
         print(f"{tarih} {tutar} {aciklama}")
 
 
-def _toplam(store: ExpenseStore) -> None:
-    simdi = bugun()
-    toplam = store.month_total(simdi.year, simdi.month).quantize(Decimal("0.01"))
+def _toplam(store: ExpenseStore, ay: Optional[str]) -> None:
+    if ay is None:
+        simdi = bugun()
+        yil, ay_no = simdi.year, simdi.month
+    else:
+        yil, ay_no = _ay_coz(ay)
+    toplam = store.month_total(yil, ay_no).quantize(Decimal("0.01"))
     metin = str(toplam).replace(".", ",")
-    print(f"Bu ayın toplamı: {metin}")
+    if ay is None:
+        print(f"Bu ayın toplamı: {metin}")
+    else:
+        print(f"{ay} ayının toplamı: {metin}")
 
 
 def main() -> None:
@@ -43,7 +60,13 @@ def main() -> None:
     ekle.add_argument("tutar", help="örn. 12,50")
     ekle.add_argument("aciklama", nargs="+", help="harcama açıklaması")
     komutlar.add_parser("listele", help="tüm harcamaları listeler")
-    komutlar.add_parser("toplam", help="bu ayın toplamını gösterir")
+    toplam_parser = komutlar.add_parser("toplam", help="bir ayın toplamını gösterir")
+    toplam_parser.add_argument(
+        "ay",
+        nargs="?",
+        default=None,
+        help="YYYY-AA biçiminde ay, örn. 2024-03 (verilmezse bu ay)",
+    )
     args = parser.parse_args()
 
     try:
@@ -55,7 +78,7 @@ def main() -> None:
         elif args.komut == "listele":
             _listele(store)
         else:
-            _toplam(store)
+            _toplam(store, args.ay)
     except ValueError as hata:
         parser.error(str(hata))
     except OSError as hata:

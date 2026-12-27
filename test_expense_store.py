@@ -39,7 +39,7 @@ class ExpenseStoreTests(unittest.TestCase):
         self.assertEqual(store.month_total(2024, 3), Decimal('16.75'))
 
     def test_diger_ayin_toplami(self):
-        "add(tutar, açıklama, tarih) tarihi 'YYYY-MM-DD' ve tutarı '12,50' gibi virgül ondalıklı metin alır; month_total(2024, 4) yalnızca Nisan 2024 harcamalarını Decimal olarak döner."
+        "add('12,50', 'kahve', '2024-03-05') ve add('100,00', 'kira', '2024-04-01') sonrası month_total(2024, 4) yalnızca Nisan 2024 harcamalarını Decimal('100') olarak döner."
         store = ExpenseStore(new_path())
         store.add('12,50', 'kahve', '2024-03-05')
         store.add('100,00', 'kira', '2024-04-01')
@@ -101,13 +101,13 @@ class ExpenseStoreTests(unittest.TestCase):
         self.assertEqual(store.entries(), [('2024-03-05', '1.250,00', 'kira')])
 
     def test_binlik_nokta_tam_sayi_kabul_edilir(self):
-        "add('1.250') ondalık kısmı olmayan binlik noktalı tutarı kabul eder; month_total(2024, 3) Decimal('1250') döner."
+        "add('1.250', 'kira', '2024-03-05') ondalık kısmı olmayan binlik noktalı tutarı (tarih 'YYYY-MM-DD' biçiminde) kabul eder; month_total(2024, 3) Decimal('1250') döner."
         store = ExpenseStore(new_path())
         store.add('1.250', 'kira', '2024-03-05')
         self.assertEqual(store.month_total(2024, 3), Decimal('1250'))
 
     def test_binlik_ve_tamsayi_tutarlar_ay_toplamina_girer(self):
-        "1.250,00, 120 ve 12.345,67 tutarları aynı ayda toplanır; month_total(2024, 3) Decimal('13715.67') döner."
+        "add('1.250,00', 'kira', '2024-03-05'), add('120', 'kahve', '2024-03-06') ve add('12.345,67', 'tatil', '2024-03-07') sonrası month_total(2024, 3) Decimal('13715.67') döner."
         store = ExpenseStore(new_path())
         store.add('1.250,00', 'kira', '2024-03-05')
         store.add('120', 'kahve', '2024-03-06')
@@ -115,7 +115,7 @@ class ExpenseStoreTests(unittest.TestCase):
         self.assertEqual(store.month_total(2024, 3), Decimal('13715.67'))
 
     def test_hatali_binlik_bicimler_reddedilir(self):
-        "add() '1.25,00', '12.50' ve '1.2500,00' tutarlarını (binlik gruplar tam üç haneli değil) ValueError ile reddeder."
+        "add() tarih '2024-03-05' ile '1.25,00', '12.50' ve '1.2500,00' tutarlarını (binlik gruplar tam üç haneli değil) ValueError ile reddeder; bu tutarlar kayda eklenmez."
         store = ExpenseStore(new_path())
         for bad in ['1.25,00', '12.50', '1.2500,00']:
             with self.assertRaises(ValueError):
@@ -127,6 +127,10 @@ class HarcamaProgramTests(unittest.TestCase):
         'ekle 12,50 kahve ile kaydedilen harcama sonraki "listele" ciktisinda "12,50 kahve" olarak gorunur.'
         run_program(self, "harcama.py", args=["ekle", "12,50", "kahve"])
         run_program(self, "harcama.py", args=["listele"], shows=["12,50 kahve"])
+
+    def test_ekle_kaydedildi_yazar(self):
+        'ekle 12,50 kahve komutu "Harcama kaydedildi." yazar.'
+        run_program(self, "harcama.py", args=["ekle", "12,50", "kahve"], shows=["Harcama kaydedildi."])
 
     def test_toplam_iki_harcamanin_toplamini_gosterir(self):
         'ekle 12,50 kahve ve ekle 7,25 otobus sonrasi "toplam" "19,75" gosterir ve "19.75" gostermez.'
@@ -178,3 +182,25 @@ class HarcamaProgramTests(unittest.TestCase):
         'ekle 1.250,00 kira ile kaydedilen harcama program kapatilip acildiktan sonra "listele" ciktisinda "1.250,00 kira" olarak hala gorunur.'
         run_program(self, "harcama.py", args=["ekle", "1.250,00", "kira"])
         run_program(self, "harcama.py", args=["listele"], shows=["1.250,00 kira"])
+
+    def test_toplam_verilen_ay_o_ayi_gosterir(self):
+        "toplam 2024-03 ile harcamalar.txt'de 2024-03 harcamaları (12,50 ve 7,25) ve 2024-04 harcaması (100,00) varken '2024-03 ayının toplamı: 19,75' gösterir; 'Bu ayın toplamı' yazmaz."
+        run_program(self, "harcama.py", args=["toplam", "2024-03"], files={"harcamalar.txt": '{"tarih": "2024-03-05", "tutar": "12,50", "aciklama": "kahve"}\n{"tarih": "2024-03-06", "tutar": "7,25", "aciklama": "otobus"}\n{"tarih": "2024-04-01", "tutar": "100,00", "aciklama": "kira"}\n'}, shows=["2024-03 ayının toplamı: 19,75"], hides=["Bu ayın toplamı", "119,75"])
+
+    def test_toplam_gelecek_ay_sifir_gosterir(self):
+        "toplam 2099-01 (gelecek bir ay) harcama yokken '2099-01 ayının toplamı: 0,00' gösterir ve hata vermez."
+        run_program(self, "harcama.py", args=["toplam", "2099-01"], shows=["2099-01 ayının toplamı: 0,00"])
+
+    def test_toplam_gecmis_ay_yil_sinirini_toplar(self):
+        "toplam 2023-12 ile harcamalar.txt'de 2023-12-31 (5,00) ve 2024-01-01 (2,00) varken '2023-12 ayının toplamı: 5,00' gösterir; 2,00 ve 'Bu ayın toplamı' yazmaz."
+        run_program(self, "harcama.py", args=["toplam", "2023-12"], files={"harcamalar.txt": '{"tarih": "2023-12-31", "tutar": "5,00", "aciklama": "a"}\n{"tarih": "2024-01-01", "tutar": "2,00", "aciklama": "b"}\n'}, shows=["2023-12 ayının toplamı: 5,00"], hides=["2,00", "Bu ayın toplamı"])
+
+    def test_toplam_harcamasiz_ay_sifir_gosterir(self):
+        "toplam 2024-03 ile harcamalar.txt'de yalnızca 2024-04 harcaması (100,00) varken '2024-03 ayının toplamı: 0,00' gösterir ve 100,00 yazmaz."
+        run_program(self, "harcama.py", args=["toplam", "2024-03"], files={"harcamalar.txt": '{"tarih": "2024-04-01", "tutar": "100,00", "aciklama": "kira"}\n'}, shows=["2024-03 ayının toplamı: 0,00"], hides=["100,00"])
+
+    def test_toplam_ay_ve_bugun_ayri(self):
+        "ekle 12,50 kahve sonrası 'toplam 2024-03' '2024-03 ayının toplamı: 0,00' gösterir ve 12,50 yazmaz; ardından 'toplam' 'Bu ayın toplamı: 12,50' gösterir."
+        run_program(self, "harcama.py", args=["ekle", "12,50", "kahve"])
+        run_program(self, "harcama.py", args=["toplam", "2024-03"], shows=["2024-03 ayının toplamı: 0,00"], hides=["12,50"])
+        run_program(self, "harcama.py", args=["toplam"], shows=["Bu ayın toplamı: 12,50"])
