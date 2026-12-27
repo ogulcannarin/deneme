@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_expense_store.py`, the acceptance suite the task owner approved before any code was written (ts3c89ebbca6d2).
+- Tests: `test_expense_store.py`, the acceptance suite the task owner approved before any code was written (ts3647fdfece6f).
 - Run: docker sandbox, `python -m unittest -v test_expense_store.py`.
-- Result: 27 passed, 0 failed.
+- Result: 44 passed, 0 failed.
 - Reviewer verdict: approved.
 - Program: start it with `python harcama.py`; the tests started it the same way.
 
@@ -20,6 +20,18 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_cok_kelimeli_aciklama_degismeden_saklanir | passed |
 | test_cok_kelimeli_aciklama_listelenir | passed |
 | test_diger_ayin_toplami | passed |
+| test_ekle_kaydedildi_yazar | passed |
+| test_en_buyuk_ay_zorunlu | passed |
+| test_en_buyuk_az_harcama_hepsini_doner | passed |
+| test_en_buyuk_en_buyukleri_gosterir | passed |
+| test_en_buyuk_gecersiz_ay_cikis_kodu_2 | passed |
+| test_en_buyuk_istenen_sayi_kadar_doner | passed |
+| test_en_buyuk_istenenden_az_varsa_hepsini_gosterir | passed |
+| test_en_buyuk_satir_bicimi | passed |
+| test_en_buyuk_sayisal_sirala | passed |
+| test_en_buyuk_tutari_metin_olarak_doner | passed |
+| test_en_buyuk_yalniz_o_ay | passed |
+| test_en_buyuk_yalniz_secilen_ayi_gosterir | passed |
 | test_entries_ekleme_sirasini_korur | passed |
 | test_gecersiz_tutar_valueerror_verir | passed |
 | test_harfli_tutar_cikis_kodu_2 | passed |
@@ -35,7 +47,12 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_program_yeni_tutar_kalici | passed |
 | test_tamsayi_tutar_metni_saklanir | passed |
 | test_tek_ondalik_basamak_kabul_edilir | passed |
+| test_toplam_ay_ve_bugun_ayri | passed |
+| test_toplam_gecmis_ay_yil_sinirini_toplar | passed |
+| test_toplam_gelecek_ay_sifir_gosterir | passed |
+| test_toplam_harcamasiz_ay_sifir_gosterir | passed |
 | test_toplam_iki_harcamanin_toplamini_gosterir | passed |
 | test_toplam_kapatilip_acildiktan_sonra_korunur | passed |
+| test_toplam_verilen_ay_o_ayi_gosterir | passed |
 
 Run them locally from this folder: `python -m unittest -v test_expense_store.py`.

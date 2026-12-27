@@ -1,4 +1,4 @@
-"""Komut satırı harcama takip programı: ekle, listele ve toplam komutları."""
+"""Komut satırı harcama takip programı: ekle, listele, toplam ve en-buyuk komutları."""
 import argparse
 import datetime
 import os
@@ -50,6 +50,20 @@ def _toplam(store: ExpenseStore, ay: Optional[str]) -> None:
         print(f"{ay} ayının toplamı: {metin}")
 
 
+def _en_buyuk(store: ExpenseStore, ay: str, sayi: str) -> None:
+    yil, ay_no = _ay_coz(ay)
+    try:
+        adet = int(sayi)
+    except ValueError as hata:
+        raise ValueError(f"Harcama sayısı tam sayı olmalı: {sayi!r}") from hata
+    kayitlar = store.largest(yil, ay_no, adet)
+    if not kayitlar:
+        print(f"{ay} ayında harcama yok.")
+        return
+    for tarih, tutar, aciklama in kayitlar:
+        print(f"{tarih} {tutar} {aciklama}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="harcama.py",
@@ -67,6 +81,11 @@ def main() -> None:
         default=None,
         help="YYYY-AA biçiminde ay, örn. 2024-03 (verilmezse bu ay)",
     )
+    en_buyuk = komutlar.add_parser(
+        "en-buyuk", help="bir ayın en büyük harcamalarını gösterir"
+    )
+    en_buyuk.add_argument("ay", help="YYYY-AA biçiminde ay, örn. 2024-03")
+    en_buyuk.add_argument("sayi", help="gösterilecek harcama sayısı, örn. 3")
     args = parser.parse_args()
 
     try:
@@ -77,6 +96,8 @@ def main() -> None:
             print("Harcama kaydedildi.")
         elif args.komut == "listele":
             _listele(store)
+        elif args.komut == "en-buyuk":
+            _en_buyuk(store, args.ay, args.sayi)
         else:
             _toplam(store, args.ay)
     except ValueError as hata:

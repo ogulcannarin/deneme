@@ -25,6 +25,12 @@ def _tarihi_dogrula(tarih: str) -> datetime.date:
         raise ValueError(f"Geçersiz tarih: {tarih!r}") from hata
 
 
+def _tutari_coz(tutar: str) -> Decimal:
+    """Türkçe biçimdeki tutar metnini (1.250,00) Decimal'e çevirir."""
+    normal = tutar.replace(".", "").replace(",", ".")
+    return Decimal(normal)
+
+
 class ExpenseStore:
     def __init__(self, path: str) -> None:
         self._path = path
@@ -76,6 +82,21 @@ class ExpenseStore:
         for tarih, tutar, _ in self._kayitlar:
             gun = datetime.date.fromisoformat(tarih)
             if gun.year == year and gun.month == month:
-                normal = tutar.replace(".", "").replace(",", ".")
-                toplam += Decimal(normal)
+                toplam += _tutari_coz(tutar)
         return toplam
+
+    def largest(self, year: int, month: int, count: int) -> list[tuple[str, str, str]]:
+        """Verilen ayın en büyük `count` harcamasını tutara göre azalan sırada döner.
+
+        Tutarlar sayısal olarak karşılaştırılır; döndürülen tutar metni aynen korunur.
+        Ayda `count` kadar harcama yoksa o aydaki tüm harcamalar döner.
+        """
+        adaylar: list[tuple[str, str, str]] = []
+        for kayit in self._kayitlar:
+            gun = datetime.date.fromisoformat(kayit[0])
+            if gun.year == year and gun.month == month:
+                adaylar.append(kayit)
+        adaylar.sort(key=lambda kayit: _tutari_coz(kayit[1]), reverse=True)
+        if count <= 0:
+            return []
+        return adaylar[:count]
