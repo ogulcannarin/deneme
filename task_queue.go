@@ -31,7 +31,8 @@ func (q *Queue) Push(j Job) error {
 }
 
 // bestIndex returns the index of the highest-priority job, earliest pushed on
-// ties. It must only be called on a non-empty queue.
+// ties. Items are kept in insertion order, so the first maximum wins. It must
+// only be called on a non-empty queue.
 func (q *Queue) bestIndex() int {
 	best := 0
 	for i := 1; i < len(q.items); i++ {
@@ -71,6 +72,23 @@ func (q *Queue) Remove(id string) error {
 		if q.items[i].ID == id {
 			q.items = append(q.items[:i], q.items[i+1:]...)
 			delete(q.ids, id)
+			return nil
+		}
+	}
+	return ErrNotQueued
+}
+
+// SetPriority changes the priority of the queued job with the given ID. The
+// job keeps its original insertion position among jobs of the new priority.
+// It returns ErrInvalidJob if the priority is outside 1-10 (the queue is
+// unchanged), and ErrNotQueued if no job with that ID is queued.
+func (q *Queue) SetPriority(id string, priority int) error {
+	if err := (Job{ID: id, Priority: priority}).Validate(); err != nil {
+		return err
+	}
+	for i := range q.items {
+		if q.items[i].ID == id {
+			q.items[i].Priority = priority
 			return nil
 		}
 	}

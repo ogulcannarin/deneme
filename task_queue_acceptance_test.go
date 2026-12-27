@@ -436,3 +436,184 @@ func TestQueue(t *testing.T) {
 		}
 	})
 }
+
+func TestSetPriority(t *testing.T) {
+	t.Run("Bekleyen işin önceliği SetPriority ile değiştirilir ve nil döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		if err := q.SetPriority("a", 6); err != nil {
+			t.Fatalf(`SetPriority("a", 6) = %v, want nil`, err)
+		}
+		j := mustPop(t, q)
+		if j.ID != "a" || j.Priority != 6 {
+			t.Errorf(`Pop() = (%q, %d), want ("a", 6)`, j.ID, j.Priority)
+		}
+	})
+
+	t.Run("Önceliği artırılan bekleyen iş Pop ile diğer işlerden önce döner", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, j := range []product.Job{{ID: "a", Priority: 1}, {ID: "b", Priority: 5}, {ID: "c", Priority: 3}} {
+			if err := q.Push(j); err != nil {
+				t.Fatalf("Push %s: %v", j.ID, err)
+			}
+		}
+		if err := q.SetPriority("a", 9); err != nil {
+			t.Fatalf(`SetPriority("a", 9) = %v, want nil`, err)
+		}
+		if j := mustPop(t, q); j.ID != "a" {
+			t.Errorf(`first Pop() ID = %q, want "a"`, j.ID)
+		}
+		if j := mustPop(t, q); j.ID != "b" {
+			t.Errorf(`second Pop() ID = %q, want "b"`, j.ID)
+		}
+	})
+
+	t.Run("Önceliği düşürülen iş Pop sırasında daha geride kalır", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 5}); err != nil {
+			t.Fatalf("Push a: %v", err)
+		}
+		if err := q.Push(product.Job{ID: "b", Priority: 3}); err != nil {
+			t.Fatalf("Push b: %v", err)
+		}
+		if err := q.SetPriority("a", 2); err != nil {
+			t.Fatalf(`SetPriority("a", 2) = %v, want nil`, err)
+		}
+		if j := mustPop(t, q); j.ID != "b" {
+			t.Errorf(`first Pop() ID = %q, want "b"`, j.ID)
+		}
+		if j := mustPop(t, q); j.ID != "a" {
+			t.Errorf(`second Pop() ID = %q, want "a"`, j.ID)
+		}
+	})
+
+	t.Run("Öncelik değiştirilen iş Peek ile yeni önceliğine göre döner ve kuyruk değişmez", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push a: %v", err)
+		}
+		if err := q.Push(product.Job{ID: "b", Priority: 5}); err != nil {
+			t.Fatalf("Push b: %v", err)
+		}
+		if err := q.SetPriority("a", 7); err != nil {
+			t.Fatalf(`SetPriority("a", 7) = %v, want nil`, err)
+		}
+		j, err := q.Peek()
+		if err != nil {
+			t.Fatalf("Peek() error = %v, want nil", err)
+		}
+		if j.ID != "a" || j.Priority != 7 {
+			t.Errorf(`Peek() = (%q, %d), want ("a", 7)`, j.ID, j.Priority)
+		}
+		if n := q.Len(); n != 2 {
+			t.Errorf("Len() after Peek = %d, want 2", n)
+		}
+	})
+
+	t.Run("Öncelik 1 ve 10 sınır değerleri SetPriority ile kabul edilir", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 4}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		if err := q.SetPriority("a", 1); err != nil {
+			t.Errorf(`SetPriority("a", 1) = %v, want nil`, err)
+		}
+		if err := q.SetPriority("a", 10); err != nil {
+			t.Errorf(`SetPriority("a", 10) = %v, want nil`, err)
+		}
+		j := mustPop(t, q)
+		if j.Priority != 10 {
+			t.Errorf("Pop() priority = %d, want 10", j.Priority)
+		}
+	})
+
+	t.Run("Öncelik 0 veya 11 ile SetPriority ErrInvalidJob döndürür ve kuyruk değişmez", func(t *testing.T) {
+		for _, p := range []int{0, 11} {
+			q := product.NewQueue()
+			if err := q.Push(product.Job{ID: "a", Priority: 4}); err != nil {
+				t.Fatalf("Push: %v", err)
+			}
+			err := q.SetPriority("a", p)
+			if !errors.Is(err, product.ErrInvalidJob) {
+				t.Errorf("SetPriority(\"a\", %d) = %v, want ErrInvalidJob", p, err)
+			}
+			if n := q.Len(); n != 1 {
+				t.Errorf("Len() = %d, want 1", n)
+			}
+			j := mustPop(t, q)
+			if j.ID != "a" || j.Priority != 4 {
+				t.Errorf(`Pop() = (%q, %d), want ("a", 4)`, j.ID, j.Priority)
+			}
+		}
+	})
+
+	t.Run("Kuyrukta olmayan ID için SetPriority ErrNotQueued döndürür ve kuyruk değişmez", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		err := q.SetPriority("zzz", 3)
+		if !errors.Is(err, product.ErrNotQueued) {
+			t.Errorf(`SetPriority("zzz", 3) = %v, want ErrNotQueued`, err)
+		}
+		if n := q.Len(); n != 1 {
+			t.Errorf("Len() = %d, want 1", n)
+		}
+		j := mustPop(t, q)
+		if j.ID != "a" || j.Priority != 2 {
+			t.Errorf(`Pop() = (%q, %d), want ("a", 2)`, j.ID, j.Priority)
+		}
+	})
+
+	t.Run("SetPriority Len değerini değiştirmez ve ID kuyrukta kalır", func(t *testing.T) {
+		q := product.NewQueue()
+		for _, j := range []product.Job{{ID: "a", Priority: 2}, {ID: "b", Priority: 3}} {
+			if err := q.Push(j); err != nil {
+				t.Fatalf("Push %s: %v", j.ID, err)
+			}
+		}
+		if err := q.SetPriority("a", 7); err != nil {
+			t.Fatalf(`SetPriority("a", 7) = %v, want nil`, err)
+		}
+		if n := q.Len(); n != 2 {
+			t.Errorf("Len() = %d, want 2", n)
+		}
+		err := q.Push(product.Job{ID: "a", Priority: 1})
+		if !errors.Is(err, product.ErrDuplicate) {
+			t.Errorf(`Push("a") after SetPriority = %v, want ErrDuplicate`, err)
+		}
+	})
+
+	t.Run("Yeni öncelik aynı olan işlerde iş ilk eklenme sırasını korur", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "x", Priority: 2}); err != nil {
+			t.Fatalf("Push x: %v", err)
+		}
+		if err := q.Push(product.Job{ID: "y", Priority: 5}); err != nil {
+			t.Fatalf("Push y: %v", err)
+		}
+		if err := q.SetPriority("x", 5); err != nil {
+			t.Fatalf(`SetPriority("x", 5) = %v, want nil`, err)
+		}
+		if j := mustPop(t, q); j.ID != "x" {
+			t.Errorf(`first Pop() ID = %q, want "x"`, j.ID)
+		}
+		if j := mustPop(t, q); j.ID != "y" {
+			t.Errorf(`second Pop() ID = %q, want "y"`, j.ID)
+		}
+	})
+
+	t.Run("Pop ile çıkarılmış ID için SetPriority ErrNotQueued döndürür", func(t *testing.T) {
+		q := product.NewQueue()
+		if err := q.Push(product.Job{ID: "a", Priority: 2}); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		mustPop(t, q)
+		err := q.SetPriority("a", 4)
+		if !errors.Is(err, product.ErrNotQueued) {
+			t.Errorf(`SetPriority("a", 4) after Pop = %v, want ErrNotQueued`, err)
+		}
+	})
+}

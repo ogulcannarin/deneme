@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `task_queue_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts28d71a59f0cb).
+- Tests: `task_queue_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts8a838814bace).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 33 passed, 0 failed.
+- Result: 43 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -42,3 +42,13 @@ Written by the delivery server from the recorded test run, not by the coding age
 | TestQueue > Remove kuyruktaki işi kaldırır ve nil döndürür | passed |
 | TestQueue > Remove sonrası kalan işler öncelik ve ekleme sırasını korur | passed |
 | TestQueue > Remove sonrası kaldırılan ID tekrar Push edilebilir | passed |
+| TestSetPriority > Bekleyen işin önceliği SetPriority ile değiştirilir ve nil döndürür | passed |
+| TestSetPriority > Kuyrukta olmayan ID için SetPriority ErrNotQueued döndürür ve kuyruk değişmez | passed |
+| TestSetPriority > Pop ile çıkarılmış ID için SetPriority ErrNotQueued döndürür | passed |
+| TestSetPriority > SetPriority Len değerini değiştirmez ve ID kuyrukta kalır | passed |
+| TestSetPriority > Yeni öncelik aynı olan işlerde iş ilk eklenme sırasını korur | passed |
+| TestSetPriority > Öncelik 0 veya 11 ile SetPriority ErrInvalidJob döndürür ve kuyruk değişmez | passed |
+| TestSetPriority > Öncelik 1 ve 10 sınır değerleri SetPriority ile kabul edilir | passed |
+| TestSetPriority > Öncelik değiştirilen iş Peek ile yeni önceliğine göre döner ve kuyruk değişmez | passed |
+| TestSetPriority > Önceliği artırılan bekleyen iş Pop ile diğer işlerden önce döner | passed |
+| TestSetPriority > Önceliği düşürülen iş Pop sırasında daha geride kalır | passed |
