@@ -2,6 +2,7 @@ package product
 
 import (
     "errors"
+    "math"
     "sort"
 )
 
@@ -74,4 +75,27 @@ func Range(xs []int) (int, error) {
         }
     }
     return hi - lo, nil
+}
+
+// Percentile returns the nearest-rank p-th percentile of xs: the smallest
+// value such that at least p percent of the values are at or below it. The
+// result is always one of the input values. The input slice is not modified.
+// An empty input returns ErrEmpty. The rank is clamped to the valid range.
+func Percentile(xs []float64, p float64) (float64, error) {
+    if len(xs) == 0 {
+        return 0, ErrEmpty
+    }
+    sorted := make([]float64, len(xs))
+    copy(sorted, xs)
+    sort.Float64s(sorted)
+    n := len(sorted)
+    // Multiply before dividing so boundary ranks such as p=25, n=4 are exact.
+    rank := int(math.Ceil(p * float64(n) / 100))
+    if rank < 1 {
+        rank = 1
+    }
+    if rank > n {
+        rank = n
+    }
+    return sorted[rank-1], nil
 }
