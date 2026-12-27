@@ -5,18 +5,28 @@ export class NotFoundError extends Error {
   }
 }
 
-interface Link {
+export interface Entry {
   url: string;
   hits: number;
+}
+
+interface Link {
+  url: string;
+  opens: number;
+  past: Entry[];
+}
+
+function checkUrl(url: string): void {
+  if (typeof url !== "string" || !(url.startsWith("http://") || url.startsWith("https://"))) {
+    throw new RangeError("url must start with http:// or https://");
+  }
 }
 
 export class AliasService {
   private readonly links = new Map<string, Link>();
 
   shorten(url: string, code?: string): string {
-    if (typeof url !== "string" || !(url.startsWith("http://") || url.startsWith("https://"))) {
-      throw new RangeError("url must start with http:// or https://");
-    }
+    checkUrl(url);
     if (code !== undefined) {
       if (!/^[a-z0-9]{3,12}$/.test(code)) {
         throw new RangeError("code must be 3-12 characters of a-z and 0-9");
@@ -24,7 +34,7 @@ export class AliasService {
       if (this.links.has(code)) {
         throw new RangeError("code already in use: " + code);
       }
-      this.links.set(code, { url, hits: 0 });
+      this.links.set(code, { url, opens: 0, past: [] });
       return code;
     }
     let n = 1;
@@ -32,13 +42,13 @@ export class AliasService {
       n++;
     }
     const generated = "lnk" + n;
-    this.links.set(generated, { url, hits: 0 });
+    this.links.set(generated, { url, opens: 0, past: [] });
     return generated;
   }
 
   resolve(code: string): string {
     const link = this.find(code);
-    link.hits += 1;
+    link.opens += 1;
     return link.url;
   }
 
@@ -47,7 +57,25 @@ export class AliasService {
   }
 
   hits(code: string): number {
-    return this.find(code).hits;
+    const link = this.find(code);
+    let total = link.opens;
+    for (const entry of link.past) {
+      total += entry.hits;
+    }
+    return total;
+  }
+
+  retarget(code: string, url: string): void {
+    const link = this.find(code);
+    checkUrl(url);
+    link.past.push({ url: link.url, hits: link.opens });
+    link.url = url;
+    link.opens = 0;
+  }
+
+  history(code: string): Entry[] {
+    const link = this.find(code);
+    return link.past.map((entry) => ({ url: entry.url, hits: entry.hits }));
   }
 
   remove(code: string): void {
