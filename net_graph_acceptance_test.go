@@ -19,6 +19,18 @@ func eqStrings(a, b []string) bool {
     return true
 }
 
+func eqGroups(a, b [][]string) bool {
+    if len(a) != len(b) {
+        return false
+    }
+    for i := range a {
+        if !eqStrings(a[i], b[i]) {
+            return false
+        }
+    }
+    return true
+}
+
 func containsString(list []string, s string) bool {
     for _, x := range list {
         if x == s {
@@ -393,6 +405,86 @@ func TestReachable(t *testing.T) {
         g.AddEdge("a", "a")
         if _, err := g.Reachable("a"); !errors.Is(err, product.ErrUnknownNode) {
             t.Errorf("Reachable(\"a\") hatası = %v, ErrUnknownNode olmalı", err)
+        }
+    })
+}
+
+func TestComponents(t *testing.T) {
+    t.Run("Components boş grafikte boş döner; bir kenar eklenince tek parça döner", func(t *testing.T) {
+        g := product.NewGraph()
+        if got := g.Components(); len(got) != 0 {
+            t.Errorf("boş grafikte Components() = %v, boş olmalı", got)
+        }
+        g.AddEdge("a", "b")
+        if got := g.Components(); !eqGroups(got, [][]string{{"a", "b"}}) {
+            t.Errorf("Components() = %v, [[a b]] olmalı", got)
+        }
+    })
+
+    t.Run("Components birbirine bağlı olmayan iki parçayı ayrı listeler: [[a b] [x y]]", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("x", "y")
+        g.AddEdge("a", "b")
+        if got := g.Components(); !eqGroups(got, [][]string{{"a", "b"}, {"x", "y"}}) {
+            t.Errorf("Components() = %v, [[a b] [x y]] olmalı", got)
+        }
+    })
+
+    t.Run("Components parçaları en küçük düğüm adına göre sıralar ve her parçanın adlarını alfabetik verir", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("z", "q")
+        g.AddEdge("m", "c")
+        g.AddEdge("b", "a")
+        if got := g.Components(); !eqGroups(got, [][]string{{"a", "b"}, {"c", "m"}, {"q", "z"}}) {
+            t.Errorf("Components() = %v, [[a b] [c m] [q z]] olmalı", got)
+        }
+    })
+
+    t.Run("Components yönsüz bağlantıyı sayar: c-a kenarı ile a ve c aynı parçadadır", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("c", "a")
+        if got := g.Components(); !eqGroups(got, [][]string{{"a", "c"}}) {
+            t.Errorf("Components() = %v, [[a c]] olmalı", got)
+        }
+    })
+
+    t.Run("Components kenarı kaldırılmış bir düğümü tek adlık kendi parçası olarak listeler", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("a", "b")
+        g.RemoveEdge("a", "b")
+        if got := g.Components(); !eqGroups(got, [][]string{{"a"}, {"b"}}) {
+            t.Errorf("Components() = %v, [[a] [b]] olmalı", got)
+        }
+    })
+
+    t.Run("Components zincirle bağlı düğümleri tek parçada alfabetik sırada listeler", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("z", "m")
+        g.AddEdge("m", "b")
+        g.AddEdge("b", "k")
+        if got := g.Components(); !eqGroups(got, [][]string{{"b", "k", "m", "z"}}) {
+            t.Errorf("Components() = %v, [[b k m z]] olmalı", got)
+        }
+    })
+
+    t.Run("Components her düğümü tam bir parçada listeler ve parça sayısı sonucun uzunluğudur: 4 parça", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("a", "b")
+        g.AddEdge("d", "e")
+        g.AddEdge("e", "f")
+        g.AddEdge("c", "x")
+        g.RemoveEdge("c", "x")
+        want := [][]string{{"a", "b"}, {"c"}, {"d", "e", "f"}, {"x"}}
+        if got := g.Components(); !eqGroups(got, want) {
+            t.Errorf("Components() = %v, %v olmalı", got, want)
+        }
+    })
+
+    t.Run("AddEdge(a,a) düğüm oluşturmaz: Components boş kalır", func(t *testing.T) {
+        g := product.NewGraph()
+        g.AddEdge("a", "a")
+        if got := g.Components(); len(got) != 0 {
+            t.Errorf("AddEdge(a,a) sonrası Components() = %v, boş olmalı", got)
         }
     })
 }
