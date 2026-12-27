@@ -96,6 +96,36 @@ func (s *TourService) Book(id int, person string) error {
 	return nil
 }
 
+// BookGroup registers all people or none of them. Every name must be non-blank,
+// no name may repeat within the group or already be registered, and the group
+// must fit in the remaining seats. Nothing changes if any check fails.
+func (s *TourService) BookGroup(id int, people []string) error {
+	t, err := s.get(id)
+	if err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(people))
+	for _, p := range people {
+		if strings.TrimSpace(p) == "" {
+			return ErrTourRule
+		}
+		if seen[p] {
+			return ErrTourRule
+		}
+		seen[p] = true
+		for _, a := range t.attendees {
+			if a == p {
+				return ErrTourRule
+			}
+		}
+	}
+	if len(people) > t.capacity-len(t.attendees) {
+		return ErrTourRule
+	}
+	t.attendees = append(t.attendees, people...)
+	return nil
+}
+
 // Cancel removes a registered person from a tour, keeping the order of the others.
 func (s *TourService) Cancel(id int, person string) error {
 	t, err := s.get(id)
@@ -116,6 +146,42 @@ func (s *TourService) Cancel(id int, person string) error {
 	remaining = append(remaining, t.attendees[:idx]...)
 	remaining = append(remaining, t.attendees[idx+1:]...)
 	t.attendees = remaining
+	return nil
+}
+
+// CancelGroup removes all named people or none of them. Every name must be
+// registered and no name may repeat within the group.
+func (s *TourService) CancelGroup(id int, people []string) error {
+	t, err := s.get(id)
+	if err != nil {
+		return err
+	}
+	remove := make(map[int]bool, len(people))
+	named := make(map[string]bool, len(people))
+	for _, p := range people {
+		if named[p] {
+			return ErrTourRule
+		}
+		named[p] = true
+		idx := -1
+		for i, a := range t.attendees {
+			if a == p {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 {
+			return ErrTourRule
+		}
+		remove[idx] = true
+	}
+	kept := make([]string, 0, len(t.attendees)-len(people))
+	for i, a := range t.attendees {
+		if !remove[i] {
+			kept = append(kept, a)
+		}
+	}
+	t.attendees = kept
 	return nil
 }
 

@@ -49,7 +49,7 @@ func sameStrings(a, b []string) bool {
 func hasError(t *testing.T, body map[string]any) {
     t.Helper()
     if _, ok := body["error"].(string); !ok {
-        t.Errorf("hata govdesi {\"error\": metin} biciminde degil: %v", body)
+        t.Errorf("hata govdesi error alaninda metin olmali: %v", body)
     }
 }
 
@@ -431,7 +431,7 @@ func TestHandleBook(t *testing.T) {
 }
 
 func TestHandleCancel(t *testing.T) {
-    t.Run("kayitli kisi iptali 200 ve kalan sayisi dondurur", func(t *testing.T) {
+    t.Run("DELETE istegi yol sirasiyla tours, tur kimligi, bookings ve kisi adi olarak verilirse kayitli kisi silinir ve 200 ile kalan sayisi doner", func(t *testing.T) {
         s := newSvc()
         mustCreate(t, s, "Tur", 2)
         mustBook(t, s, 1, "Ali")
@@ -447,7 +447,7 @@ func TestHandleCancel(t *testing.T) {
         expectStatus(t, status, 404)
         hasError(t, body)
     })
-    t.Run("kayitli olmayan kisi icin iptal istegi 409 dondurur", func(t *testing.T) {
+    t.Run("DELETE istegi yol sirasiyla tours, tur kimligi, bookings ve kisi adi olarak verilirse kayitli olmayan kisi icin 409 ve hata govdesi doner", func(t *testing.T) {
         s := newSvc()
         mustCreate(t, s, "Tur", 2)
         status, body := product.HandleTour(s, "DELETE", "/tours/1/bookings/Ayse", nil)
@@ -588,5 +588,214 @@ func TestHandleUnknown(t *testing.T) {
             }
             hasError(t, body)
         }
+    })
+}
+
+func TestGroupBook(t *testing.T) {
+    t.Run("grup kaydi tum kisileri verilen sirayla kaydeder ve kalan koltuk sayisini azaltir", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 5)
+        if err := s.BookGroup(id, []string{"Ali", "Veli"}); err != nil {
+            t.Fatalf("BookGroup hata verdi: %v", err)
+        }
+        info := mustInfo(t, s, id)
+        if !sameStrings(info.Attendees, []string{"Ali", "Veli"}) || info.Remaining != 3 {
+            t.Errorf("katilimcilar [Ali Veli] kalan 3 beklenirken %v, %d geldi", info.Attendees, info.Remaining)
+        }
+    })
+    t.Run("grup kalan koltuklardan fazlaysa tamami ErrTourRule ile reddedilir ve kayitlar degismez", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 3)
+        mustBook(t, s, id, "Ali")
+        if err := s.BookGroup(id, []string{"Veli", "Ayse", "Can"}); !errors.Is(err, product.ErrTourRule) {
+            t.Errorf("ErrTourRule beklenirken %v geldi", err)
+        }
+        info := mustInfo(t, s, id)
+        if !sameStrings(info.Attendees, []string{"Ali"}) || info.Remaining != 2 {
+            t.Errorf("katilimcilar [Ali] kalan 2 beklenirken %v, %d geldi", info.Attendees, info.Remaining)
+        }
+    })
+    t.Run("grup tam kalan koltuk sayisi kadarsa kabul edilir", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 3)
+        mustBook(t, s, id, "Ali")
+        if err := s.BookGroup(id, []string{"Veli", "Ayse"}); err != nil {
+            t.Fatalf("BookGroup hata verdi: %v", err)
+        }
+        if info := mustInfo(t, s, id); info.Remaining != 0 {
+            t.Errorf("kalan 0 beklenirken %d geldi", info.Remaining)
+        }
+    })
+    t.Run("grupta bos veya yalnizca bosluk olan ad varsa tamami ErrTourRule ile reddedilir ve kimse kaydedilmez", func(t *testing.T) {
+        groups := [][]string{{"Ali", ""}, {"   ", "Veli"}}
+        for _, g := range groups {
+            s := newSvc()
+            id := mustCreate(t, s, "Tur", 5)
+            if err := s.BookGroup(id, g); !errors.Is(err, product.ErrTourRule) {
+                t.Errorf("grup %q icin ErrTourRule beklenirken %v geldi", g, err)
+            }
+            info := mustInfo(t, s, id)
+            if len(info.Attendees) != 0 || info.Remaining != 5 {
+                t.Errorf("grup %q sonrasi bos liste ve kalan 5 beklenirken %v, %d geldi", g, info.Attendees, info.Remaining)
+            }
+        }
+    })
+    t.Run("grupta zaten kayitli bir kisi varsa tamami ErrTourRule ile reddedilir ve kimse kaydedilmez", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 5)
+        mustBook(t, s, id, "Ali")
+        if err := s.BookGroup(id, []string{"Veli", "Ali"}); !errors.Is(err, product.ErrTourRule) {
+            t.Errorf("ErrTourRule beklenirken %v geldi", err)
+        }
+        if info := mustInfo(t, s, id); !sameStrings(info.Attendees, []string{"Ali"}) {
+            t.Errorf("katilimcilar [Ali] beklenirken %v geldi", info.Attendees)
+        }
+    })
+    t.Run("grupta ayni isim iki kez gecerse tamami ErrTourRule ile reddedilir ve kimse kaydedilmez", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 5)
+        if err := s.BookGroup(id, []string{"Ali", "Veli", "Ali"}); !errors.Is(err, product.ErrTourRule) {
+            t.Errorf("ErrTourRule beklenirken %v geldi", err)
+        }
+        if info := mustInfo(t, s, id); len(info.Attendees) != 0 || info.Remaining != 5 {
+            t.Errorf("bos liste ve kalan 5 beklenirken %v, %d geldi", info.Attendees, info.Remaining)
+        }
+    })
+    t.Run("olmayan tur icin BookGroup ErrTourNotFound dondurur", func(t *testing.T) {
+        s := newSvc()
+        if err := s.BookGroup(99, []string{"Ali"}); !errors.Is(err, product.ErrTourNotFound) {
+            t.Errorf("ErrTourNotFound beklenirken %v geldi", err)
+        }
+    })
+}
+
+func TestGroupCancel(t *testing.T) {
+    t.Run("grup iptali adi gecen tum kisileri siler ve digerlerinin sirasini korur", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 5)
+        mustBook(t, s, id, "Ali")
+        mustBook(t, s, id, "Veli")
+        mustBook(t, s, id, "Ayse")
+        mustBook(t, s, id, "Can")
+        if err := s.CancelGroup(id, []string{"Veli", "Can"}); err != nil {
+            t.Fatalf("CancelGroup hata verdi: %v", err)
+        }
+        info := mustInfo(t, s, id)
+        if !sameStrings(info.Attendees, []string{"Ali", "Ayse"}) || info.Remaining != 3 {
+            t.Errorf("katilimcilar [Ali Ayse] kalan 3 beklenirken %v, %d geldi", info.Attendees, info.Remaining)
+        }
+    })
+    t.Run("grupta kayitli olmayan bir ad varsa hicbir kisi silinmez ve ErrTourRule dondurulur", func(t *testing.T) {
+        s := newSvc()
+        id := mustCreate(t, s, "Tur", 3)
+        mustBook(t, s, id, "Ali")
+        mustBook(t, s, id, "Veli")
+        if err := s.CancelGroup(id, []string{"Ali", "Zeynep"}); !errors.Is(err, product.ErrTourRule) {
+            t.Errorf("ErrTourRule beklenirken %v geldi", err)
+        }
+        if info := mustInfo(t, s, id); !sameStrings(info.Attendees, []string{"Ali", "Veli"}) {
+            t.Errorf("katilimcilar [Ali Veli] beklenirken %v geldi", info.Attendees)
+        }
+    })
+    t.Run("olmayan tur icin CancelGroup ErrTourNotFound dondurur", func(t *testing.T) {
+        s := newSvc()
+        if err := s.CancelGroup(99, []string{"Ali"}); !errors.Is(err, product.ErrTourNotFound) {
+            t.Errorf("ErrTourNotFound beklenirken %v geldi", err)
+        }
+    })
+}
+
+func TestHandleGroup(t *testing.T) {
+    t.Run("grup kayit istegi 201 ve kalan koltuk sayisini dondurur", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 3)
+        status, body := product.HandleTour(s, "POST", "/tours/1/group-bookings", map[string]string{"people": "Ali,Veli"})
+        expectStatus(t, status, 201)
+        if r := intField(t, body, "remaining"); r != 1 {
+            t.Errorf("remaining 1 beklenirken %d geldi", r)
+        }
+    })
+    t.Run("grup kayit istegi people degerini virgulle boler ve isimleri oldugu gibi alir", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 3)
+        status, _ := product.HandleTour(s, "POST", "/tours/1/group-bookings", map[string]string{"people": "Ali, Veli"})
+        expectStatus(t, status, 201)
+        _, get := product.HandleTour(s, "GET", "/tours/1", nil)
+        if a, ok := get["attendees"].([]string); !ok || !sameStrings(a, []string{"Ali", " Veli"}) {
+            t.Errorf("attendees [Ali  Veli] beklenirken %v geldi", get["attendees"])
+        }
+    })
+    t.Run("grup kayit istegi olmayan veya sayi olmayan tur kimliginde 404 dondurur", func(t *testing.T) {
+        s := newSvc()
+        status, body := product.HandleTour(s, "POST", "/tours/99/group-bookings", map[string]string{"people": "Ali"})
+        expectStatus(t, status, 404)
+        hasError(t, body)
+        status, body = product.HandleTour(s, "POST", "/tours/abc/group-bookings", map[string]string{"people": "Ali"})
+        expectStatus(t, status, 404)
+        hasError(t, body)
+    })
+    t.Run("grup kayit istegi kapasiteyi asarsa 409 dondurur ve kimse eklenmez", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 2)
+        status, body := product.HandleTour(s, "POST", "/tours/1/group-bookings", map[string]string{"people": "Ali,Veli,Ayse"})
+        expectStatus(t, status, 409)
+        hasError(t, body)
+        _, get := product.HandleTour(s, "GET", "/tours/1", nil)
+        if a, _ := get["attendees"].([]string); len(a) != 0 {
+            t.Errorf("katilimci olmamaliydi, %v geldi", get["attendees"])
+        }
+    })
+    t.Run("grup kayit istegi tekrar eden isimde 409 dondurur", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 5)
+        status, body := product.HandleTour(s, "POST", "/tours/1/group-bookings", map[string]string{"people": "Ali,Ali"})
+        expectStatus(t, status, 409)
+        hasError(t, body)
+    })
+    t.Run("grup kayit istegi people alani eksikse 409 ve hata govdesi dondurur", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 2)
+        status, body := product.HandleTour(s, "POST", "/tours/1/group-bookings", map[string]string{})
+        expectStatus(t, status, 409)
+        hasError(t, body)
+    })
+    t.Run("DELETE group-bookings yoluyla grup iptal istegi 200 ve kalan koltuk sayisini dondurur", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 3)
+        mustBook(t, s, 1, "Ali")
+        mustBook(t, s, 1, "Veli")
+        status, body := product.HandleTour(s, "DELETE", "/tours/1/group-bookings", map[string]string{"people": "Ali,Veli"})
+        expectStatus(t, status, 200)
+        if r := intField(t, body, "remaining"); r != 3 {
+            t.Errorf("remaining 3 beklenirken %d geldi", r)
+        }
+    })
+    t.Run("DELETE group-bookings yoluyla grup iptal istegi kayitli olmayan kisi icerirse 409 dondurur ve kayitlar degismez", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 3)
+        mustBook(t, s, 1, "Ali")
+        status, body := product.HandleTour(s, "DELETE", "/tours/1/group-bookings", map[string]string{"people": "Ali,Ayse"})
+        expectStatus(t, status, 409)
+        hasError(t, body)
+        _, get := product.HandleTour(s, "GET", "/tours/1", nil)
+        if a, ok := get["attendees"].([]string); !ok || !sameStrings(a, []string{"Ali"}) {
+            t.Errorf("attendees [Ali] beklenirken %v geldi", get["attendees"])
+        }
+    })
+    t.Run("grup iptal istegi olmayan veya sayi olmayan tur kimliginde 404 dondurur", func(t *testing.T) {
+        s := newSvc()
+        status, body := product.HandleTour(s, "DELETE", "/tours/99/group-bookings", map[string]string{"people": "Ali"})
+        expectStatus(t, status, 404)
+        hasError(t, body)
+        status, body = product.HandleTour(s, "DELETE", "/tours/abc/group-bookings", map[string]string{"people": "Ali"})
+        expectStatus(t, status, 404)
+        hasError(t, body)
+    })
+    t.Run("DELETE group-bookings yoluyla grup iptal istegi people alani eksikse 409 dondurur", func(t *testing.T) {
+        s := newSvc()
+        mustCreate(t, s, "Tur", 2)
+        status, body := product.HandleTour(s, "DELETE", "/tours/1/group-bookings", map[string]string{})
+        expectStatus(t, status, 409)
+        hasError(t, body)
     })
 }
