@@ -95,3 +95,44 @@ func (g *Graph) Reachable(from string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
+
+// Components returns the connected pieces of the graph, ignoring edge
+// direction. Each piece lists its node names in alphabetical order, and the
+// pieces are ordered by their smallest node name. A node without edges forms
+// its own single-name piece. The number of pieces is len of the result.
+func (g *Graph) Components() [][]string {
+	out := [][]string{}
+	if g == nil || g.adj == nil {
+		return out
+	}
+
+	names := make([]string, 0, len(g.adj))
+	for n := range g.adj {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+
+	visited := make(map[string]struct{}, len(names))
+	for _, start := range names {
+		if _, ok := visited[start]; ok {
+			continue
+		}
+		visited[start] = struct{}{}
+		comp := []string{start}
+		stack := []string{start}
+		for len(stack) > 0 {
+			cur := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for n := range g.adj[cur] {
+				if _, seen := visited[n]; !seen {
+					visited[n] = struct{}{}
+					comp = append(comp, n)
+					stack = append(stack, n)
+				}
+			}
+		}
+		sort.Strings(comp)
+		out = append(out, comp)
+	}
+	return out
+}

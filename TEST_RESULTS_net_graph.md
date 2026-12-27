@@ -2,13 +2,21 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `net_graph_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts0b5a5e9ca419).
+- Tests: `net_graph_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts942ed2782d2b).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 30 passed, 0 failed.
+- Result: 38 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
+| TestComponents > AddEdge(a,a) düğüm oluşturmaz: Components boş kalır | passed |
+| TestComponents > Components birbirine bağlı olmayan iki parçayı ayrı listeler: [[a b] [x y]] | passed |
+| TestComponents > Components boş grafikte boş döner; bir kenar eklenince tek parça döner | passed |
+| TestComponents > Components her düğümü tam bir parçada listeler ve parça sayısı sonucun uzunluğudur: 4 parça | passed |
+| TestComponents > Components kenarı kaldırılmış bir düğümü tek adlık kendi parçası olarak listeler | passed |
+| TestComponents > Components parçaları en küçük düğüm adına göre sıralar ve her parçanın adlarını alfabetik verir | passed |
+| TestComponents > Components yönsüz bağlantıyı sayar: c-a kenarı ile a ve c aynı parçadadır | passed |
+| TestComponents > Components zincirle bağlı düğümleri tek parçada alfabetik sırada listeler | passed |
 | TestGraph > AddEdge eksik düğümleri otomatik ekler: sonrasında ShortestPath bu düğümler için ErrUnknownNode vermez | passed |
 | TestGraph > AddEdge(a,a) hiçbir şey yapmaz: kenar eklenmez ve düğüm oluşturulmaz | passed |
 | TestGraph > AddEdge(a,b) yönsüzdür: b, a'nın; a, b'nin komşusudur | passed |
