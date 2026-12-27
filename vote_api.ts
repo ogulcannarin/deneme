@@ -54,8 +54,19 @@ function createPoll(
   if (typeof question !== 'string' || !Array.isArray(options)) {
     return err(400, 'invalid poll data');
   }
+  let endsAt: Date | undefined;
+  if (body.endsAt !== undefined) {
+    if (typeof body.endsAt !== 'string') {
+      return err(400, 'invalid poll data');
+    }
+    const parsed = new Date(body.endsAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return err(400, 'invalid poll data');
+    }
+    endsAt = parsed;
+  }
   try {
-    const id = service.create(question, options as string[]);
+    const id = service.create(question, options as string[], endsAt);
     return { status: 201, body: { id } };
   } catch (e) {
     if (e instanceof RangeError) {

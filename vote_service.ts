@@ -6,6 +6,7 @@ interface Poll {
   counts: Map<string, number>;
   voters: Map<string, string>;
   open: boolean;
+  endsAt: number | undefined;
 }
 
 function isBlank(s: string): boolean {
@@ -19,8 +20,13 @@ function bump(poll: Poll, option: string, delta: number): void {
 export class VoteService {
   private readonly polls = new Map<number, Poll>();
   private nextId = 1;
+  private readonly clock: () => number;
 
-  create(question: string, options: string[]): number {
+  constructor(clock?: () => number) {
+    this.clock = clock ?? (() => Date.now());
+  }
+
+  create(question: string, options: string[], endsAt?: Date): number {
     if (typeof question !== 'string' || isBlank(question)) {
       throw new RangeError('question must not be blank');
     }
@@ -41,6 +47,14 @@ export class VoteService {
       }
       seen.add(key);
     }
+    let endsAtMs: number | undefined;
+    if (endsAt !== undefined) {
+      const ms = endsAt.getTime();
+      if (Number.isNaN(ms)) {
+        throw new RangeError('endsAt must be a valid date');
+      }
+      endsAtMs = ms;
+    }
     const id = this.nextId;
     this.nextId += 1;
     const counts = new Map<string, number>();
@@ -53,6 +67,7 @@ export class VoteService {
       counts,
       voters: new Map<string, string>(),
       open: true,
+      endsAt: endsAtMs,
     });
     return id;
   }
@@ -69,7 +84,7 @@ export class VoteService {
     if (typeof voter !== 'string' || isBlank(voter)) {
       throw new RangeError('voter must not be blank');
     }
-    if (!poll.open) {
+    if (this.isClosed(poll)) {
       throw new RangeError('poll is closed');
     }
     const previous = poll.voters.get(voter);
@@ -123,11 +138,18 @@ export class VoteService {
   }
 
   isOpen(pollId: number): boolean {
-    return this.get(pollId).open;
+    return !this.isClosed(this.get(pollId));
   }
 
   question(pollId: number): string {
     return this.get(pollId).question;
+  }
+
+  private isClosed(poll: Poll): boolean {
+    if (!poll.open) {
+      return true;
+    }
+    return poll.endsAt !== undefined && this.clock() >= poll.endsAt;
   }
 
   private get(pollId: number): Poll {

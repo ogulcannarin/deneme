@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `vote_api.test.ts`, the acceptance suite the task owner approved before any code was written (tscecb6320454c).
+- Tests: `vote_api.test.ts`, the acceptance suite the task owner approved before any code was written (tsc1f2af5ec3ce).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 51 passed, 0 failed.
+- Result: 61 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -39,6 +39,16 @@ Written by the delivery server from the recorded test run, not by the coding age
 | VoteService > winner en yüksek oyda eşitlik varsa null döndürür | passed |
 | VoteService > winner en çok oy alan seçeneği döndürür | passed |
 | VoteService > winner hiç oy yoksa null döndürür | passed |
+| bitiş zamanı > POST /polls endsAt ISO metniyle 201 döndürür ve bitiş anından sonra GET open false gösterir | passed |
+| bitiş zamanı > POST /polls endsAt verilmezse anket bitiş zamanı olmadan açık kalır | passed |
+| bitiş zamanı > bitiş zamanı geçtikten sonra isOpen false döndürür | passed |
+| bitiş zamanı > bitiş zamanı geçtikten sonra oy RangeError poll is closed ile reddedilir ve sayım değişmez | passed |
+| bitiş zamanı > bitiş zamanı olan anketler de ardışık kimlik almaya devam eder | passed |
+| bitiş zamanı > bitiş zamanı verilen anket bitiş anından önce açık kalır ve bitiş anında kapanır | passed |
+| bitiş zamanı > bitiş zamanı verilmeyen anket çok sonra bile açık kalır ve oy kabul eder | passed |
+| bitiş zamanı > bitiş zamanından önce elle kapatılan anket bitiş zamanı geçince de kapalı kalır | passed |
+| bitiş zamanı > bitiş zamanından önce verilen oy kabul edilir | passed |
+| bitiş zamanı > endsAt ile oluşan anket bitiş anından sonra oy verilince 409 döner ve sayım değişmez | passed |
 | handle > GET /polls/<id> 200 ile { question, open, results } döndürür | passed |
 | handle > GET /polls/<id> olmayan anket için 404 döndürür | passed |
 | handle > POST /polls eksik alan içeren veriyle 400 döndürür | passed |

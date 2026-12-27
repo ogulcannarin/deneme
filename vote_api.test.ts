@@ -397,3 +397,112 @@ describe('handle', () => {
     }
   });
 });
+
+describe('bitiş zamanı', () => {
+  const T0 = Date.parse('2026-06-01T12:00:00Z');
+  const END = T0 + 60000;
+  const END_ISO = '2026-06-01T12:01:00Z';
+  const FAR = T0 + 10 * 365 * 24 * 3600 * 1000;
+
+  it('bitiş zamanı verilen anket bitiş anından önce açık kalır ve bitiş anında kapanır', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut'], new Date(END));
+    expect(svc.isOpen(id)).toBe(true);
+    now = END - 1;
+    expect(svc.isOpen(id)).toBe(true);
+    now = END;
+    expect(svc.isOpen(id)).toBe(false);
+  });
+
+  it('bitiş zamanı geçtikten sonra isOpen false döndürür', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut'], new Date(END));
+    now = END + 1000;
+    expect(svc.isOpen(id)).toBe(false);
+  });
+
+  it('bitiş zamanı geçtikten sonra oy RangeError poll is closed ile reddedilir ve sayım değişmez', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut'], new Date(END));
+    expect(svc.vote(id, 'Ali', 'elma')).toBe(true);
+    now = END;
+    expect(() => svc.vote(id, 'Ayşe', 'armut')).toThrow(new RangeError('poll is closed'));
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('bitiş zamanından önce verilen oy kabul edilir', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut'], new Date(END));
+    now = END - 1;
+    expect(svc.vote(id, 'Ali', 'armut')).toBe(true);
+    expect(svc.results(id)).toEqual({ elma: 0, armut: 1 });
+    now = END;
+    expect(() => svc.vote(id, 'Ali', 'elma')).toThrow(new RangeError('poll is closed'));
+    expect(svc.results(id)).toEqual({ elma: 0, armut: 1 });
+  });
+
+  it('bitiş zamanı verilmeyen anket çok sonra bile açık kalır ve oy kabul eder', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut']);
+    now = FAR;
+    expect(svc.isOpen(id)).toBe(true);
+    expect(svc.vote(id, 'Ali', 'elma')).toBe(true);
+    expect(svc.results(id)).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('bitiş zamanından önce elle kapatılan anket bitiş zamanı geçince de kapalı kalır', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const id = svc.create('Soru?', ['elma', 'armut'], new Date(END));
+    svc.close(id);
+    expect(svc.isOpen(id)).toBe(false);
+    now = END + 1000;
+    expect(svc.isOpen(id)).toBe(false);
+    expect(() => svc.vote(id, 'Ali', 'elma')).toThrow(new RangeError('poll is closed'));
+  });
+
+  it('bitiş zamanı olan anketler de ardışık kimlik almaya devam eder', () => {
+    const svc = new VoteService(() => T0);
+    expect(svc.create('Soru 1?', ['a', 'b'])).toBe(1);
+    expect(svc.create('Soru 2?', ['a', 'b'], new Date(END))).toBe(2);
+    expect(svc.create('Soru 3?', ['a', 'b'])).toBe(3);
+  });
+
+  it('POST /polls endsAt ISO metniyle 201 döndürür ve bitiş anından sonra GET open false gösterir', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const res = call(svc, 'POST', '/polls', { question: 'Soru?', options: ['elma', 'armut'], endsAt: END_ISO });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ id: 1 });
+    expect(call(svc, 'GET', '/polls/1').body['open']).toBe(true);
+    now = END;
+    expect(call(svc, 'GET', '/polls/1').body['open']).toBe(false);
+  });
+
+  it('endsAt ile oluşan anket bitiş anından sonra oy verilince 409 döner ve sayım değişmez', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    call(svc, 'POST', '/polls', { question: 'Soru?', options: ['elma', 'armut'], endsAt: END_ISO });
+    const early = call(svc, 'POST', '/polls/1/votes', { voter: 'Ali', option: 'elma' });
+    expect(early.status).toBe(201);
+    now = END;
+    const late = call(svc, 'POST', '/polls/1/votes', { voter: 'Ayşe', option: 'armut' });
+    expect(late.status).toBe(409);
+    expect(call(svc, 'GET', '/polls/1').body['results']).toEqual({ elma: 1, armut: 0 });
+  });
+
+  it('POST /polls endsAt verilmezse anket bitiş zamanı olmadan açık kalır', () => {
+    let now = T0;
+    const svc = new VoteService(() => now);
+    const res = call(svc, 'POST', '/polls', { question: 'Soru?', options: ['elma', 'armut'] });
+    expect(res.status).toBe(201);
+    now = FAR;
+    expect(call(svc, 'GET', '/polls/1').body['open']).toBe(true);
+    expect(call(svc, 'POST', '/polls/1/votes', { voter: 'Ali', option: 'elma' }).status).toBe(201);
+  });
+});
