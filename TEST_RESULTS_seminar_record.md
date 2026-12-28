@@ -2,13 +2,24 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `seminar_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts52d61c48be07).
+- Tests: `seminar_record_acceptance_test.go`, the acceptance suite the task owner approved before any code was written (ts5179da39a459).
 - Run: the pinned Go sandbox image; the result is bound to a signed receipt.
-- Result: 50 passed, 0 failed.
+- Result: 61 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
 |---|---|
+| TestSeminarCancel > Cancel, birden fazla yerleşemeyen öğrenciyi ad sırasına göre sıralı olarak döndürür | passed |
+| TestSeminarCancel > Cancel, hedef olarak iptal edilen seminerin kendisi verilirse ErrSeminarRule döndürür ve hiçbir kayı | passed |
+| TestSeminarCancel > Cancel, hedef seminer daha önce iptal edilmişse ErrSeminarNotFound döndürür ve iptal edilen seminer  | passed |
+| TestSeminarCancel > Cancel, hedef seminer yoksa öğrencisi olmayan seminerde bile ErrSeminarNotFound döndürür ve iptal ed | passed |
+| TestSeminarCancel > Cancel, hedefte az boş koltuk varsa öğrencileri ad sırasıyla yerleştirir ve yerleşemeyenleri sıralı  | passed |
+| TestSeminarCancel > Cancel, hedefte boş koltuk yoksa tüm öğrencileri yerleşemeyenler listesine koyar ve hedefin kaydını  | passed |
+| TestSeminarCancel > Cancel, hedefte yeterli koltuk varsa tüm öğrencileri hedefe ekler, boş liste döndürür ve iptal edile | passed |
+| TestSeminarCancel > Cancel, hedefte zaten kayıtlı olan öğrenci yeni koltuk kullanmadan yerleşmiş sayılır ve yerleşemeyen | passed |
+| TestSeminarCancel > Cancel, iptal edilecek seminer yoksa ErrSeminarNotFound döndürür ve depo değişmez | passed |
+| TestSeminarCancel > Cancel, iptal edilen seminerin kodunu depodan kaldırır; Get, Codes ve Snapshot onu içermez | passed |
+| TestSeminarCancel > Cancel, öğrencisi olmayan seminerin iptali hata vermeden tamamlanır ve boş liste döndürür | passed |
 | TestSeminarRecord > NewSeminar, '|' veya satır sonu içeren başlığı ErrBadSeminar ile reddeder | passed |
 | TestSeminarRecord > NewSeminar, boş başlığı ErrBadSeminar ile reddeder | passed |
 | TestSeminarRecord > NewSeminar, koltuk sayısı 1'den küçükse ErrBadSeminar ile reddeder ve 1'i kabul eder | passed |

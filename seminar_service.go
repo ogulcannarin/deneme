@@ -154,6 +154,55 @@ func (s *SeminarService) Transfer(student, from, to string) error {
 	return s.Repo.SetStudents(to, newTo)
 }
 
+// Cancel removes the seminar code and moves its students to target, in ascending
+// name order, as far as target has free seats. Students already enrolled in target
+// count as placed. It returns the students that could not be placed, in ascending
+// order. Checks run before any change, so a refused cancel leaves everything intact.
+func (s *SeminarService) Cancel(code, target string) ([]string, error) {
+	if _, err := s.Repo.Get(code); err != nil {
+		return nil, ErrSeminarNotFound
+	}
+	if target == code {
+		return nil, ErrSeminarRule
+	}
+	tgt, err := s.Repo.Get(target)
+	if err != nil {
+		return nil, ErrSeminarNotFound
+	}
+	students, err := s.Repo.Students(code)
+	if err != nil {
+		return nil, ErrSeminarNotFound
+	}
+	toSts, err := s.Repo.Students(target)
+	if err != nil {
+		return nil, ErrSeminarNotFound
+	}
+	free := tgt.Seats - len(toSts)
+	unplaced := make([]string, 0)
+	added := make([]string, 0)
+	for _, st := range students {
+		if hasStudent(toSts, st) {
+			continue
+		}
+		if free > 0 {
+			added = append(added, st)
+			free--
+		} else {
+			unplaced = append(unplaced, st)
+		}
+	}
+	if len(added) > 0 {
+		newTo := make([]string, 0, len(toSts)+len(added))
+		newTo = append(newTo, toSts...)
+		newTo = append(newTo, added...)
+		if err := s.Repo.SetStudents(target, newTo); err != nil {
+			return nil, err
+		}
+	}
+	s.Repo.removeSeminar(code)
+	return unplaced, nil
+}
+
 // Schedule returns the sorted codes of seminars the student is enrolled in.
 func (s *SeminarService) Schedule(student string) []string {
 	out := make([]string, 0)
