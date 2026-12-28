@@ -1,5 +1,5 @@
 import unittest
-from isbn_check import is_valid_isbn13, is_valid_isbn10, isbn10_to_isbn13, recover_isbn13
+from isbn_check import is_valid_isbn13, is_valid_isbn10, isbn10_to_isbn13, recover_isbn13, find_isbns
 
 
 class IsbnCheckTest(unittest.TestCase):
@@ -197,6 +197,63 @@ class IsbnCheckTest(unittest.TestCase):
     def test_soru_isareti_gecersiz(self):
         '''is_valid_isbn13 '?' içeren '978030640615?' için False döner; kurtarma bu davranışı değiştirmez.'''
         self.assertIs(is_valid_isbn13('978030640615?'), False)
+
+
+class FindIsbnsTest(unittest.TestCase):
+    def test_bul_karisik_sirali(self):
+        '''Metindeki geçerli ISBN-13 ve ISBN-10 kodları geçtikleri sırayla listelenir: ['978-0-306-40615-7', '0306406152'].'''
+        text = 'Kitap 978-0-306-40615-7 ve 0306406152 ile ilgili'
+        self.assertEqual(find_isbns(text), ['978-0-306-40615-7', '0306406152'])
+
+    def test_bul_tireler_korunur(self):
+        '''Bulunan kod metinde yazıldığı gibi, tireleri korunarak döner: '0-306-40615-2' sonuçta '0-306-40615-2' olur.'''
+        self.assertEqual(find_isbns('Kod 0-306-40615-2 burada'), ['0-306-40615-2'])
+
+    def test_bul_isbn_yok_bos_liste(self):
+        '''Geçerli ISBN içermeyen metin için boş liste [] döner.'''
+        self.assertEqual(find_isbns('Bu metinde kod yok.'), [])
+
+    def test_bul_bos_metin(self):
+        '''Boş metin için boş liste [] döner.'''
+        self.assertEqual(find_isbns(''), [])
+
+    def test_bul_gecersiz_13_atlanir(self):
+        '''Denetim hanesi yanlış olan '978-0-306-40615-6' listelenmez; sonuç [] olur.'''
+        self.assertEqual(find_isbns('Hata 978-0-306-40615-6 burada'), [])
+
+    def test_bul_gecersiz_10_atlanir(self):
+        '''Denetim hanesi yanlış olan '0306406153' listelenmez; sonuç [] olur.'''
+        self.assertEqual(find_isbns('Hata 0306406153 burada'), [])
+
+    def test_bul_buyuk_x_kabul(self):
+        '''Son karakteri büyük X olan geçerli '080442957X' metinde bulunur ve X ile listelenir.'''
+        self.assertEqual(find_isbns('Kod 080442957X burada'), ['080442957X'])
+
+    def test_bul_kucuk_x_kabul_edilmez(self):
+        '''Son karakteri küçük x olan '080442957x' geçerli sayılmaz; sonuç [] olur.'''
+        self.assertEqual(find_isbns('Kod 080442957x burada'), [])
+
+    def test_bul_tekrar_her_gecis(self):
+        '''Aynı geçerli ISBN iki kez geçerse her geçiş ayrı ayrı, sırayla listelenir: ['0306406152', '0306406152'].'''
+        self.assertEqual(find_isbns('0306406152 ve 0306406152'), ['0306406152', '0306406152'])
+
+    def test_bul_bosluklu_rakamlar_atlanir(self):
+        '''Aralarında boşluk bulunan rakamlar tek bir ISBN oluşturmaz; '978 0 306 40615 7' için sonuç [] olur.'''
+        self.assertEqual(find_isbns('978 0 306 40615 7'), [])
+
+    def test_bul_noktalama_ayrac(self):
+        '''Virgül ve nokta ISBN'yi sınırlar: '0306406152, 0-306-40615-2.' metninde iki kod ['0306406152', '0-306-40615-2'] olarak bulunur.'''
+        self.assertEqual(find_isbns('0306406152, 0-306-40615-2.'), ['0306406152', '0-306-40615-2'])
+
+    def test_bul_tek_isbn_metin_basi_sonu(self):
+        '''Metin yalnızca '0306406152' ise sonuç ['0306406152'] olur.'''
+        self.assertEqual(find_isbns('0306406152'), ['0306406152'])
+
+    def test_bul_uzun_metin(self):
+        '''Yaklaşık 10000 karakterlik metinde iki geçerli ISBN de bulunur ve sırayla ['978-0-306-40615-7', '0306406152'] döner.'''
+        text = ('metin ' * 3000) + '978-0-306-40615-7 ' + ('kelime ' * 3000) + '0306406152 ' + ('x' * 20)
+        self.assertGreater(len(text), 10000)
+        self.assertEqual(find_isbns(text), ['978-0-306-40615-7', '0306406152'])
 
 
 if __name__ == '__main__':
