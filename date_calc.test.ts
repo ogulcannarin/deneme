@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isLeapYear, daysInMonth, dayOfYear, addDays } from './date_calc';
+import { isLeapYear, daysInMonth, dayOfYear, addDays, daysBetween } from './date_calc';
 
 describe('isLeapYear', () => {
   it('isLeapYear 2024 yılı için true döndürür', () => {
@@ -196,5 +196,42 @@ describe('addDays', () => {
     expect(() => addDays(2024, 1, 1, NaN)).toThrow(RangeError);
     expect(() => addDays(2024, 1, 1, Infinity)).toThrow(RangeError);
     expect(() => addDays(2024, 1, 1, '1' as unknown as number)).toThrow(RangeError);
+  });
+});
+
+describe('daysBetween', () => {
+  it('daysBetween aynı iki tarih için 0 döndürür', () => {
+    expect(daysBetween(2024, 2, 28, 2024, 2, 28)).toBe(0);
+  });
+  it('daysBetween 2024-02-28 ile 2024-03-01 arasını 2 gün olarak döndürür (artık yıl)', () => {
+    expect(daysBetween(2024, 2, 28, 2024, 3, 1)).toBe(2);
+  });
+  it('daysBetween 2023-02-28 ile 2023-03-01 arasını 1 gün olarak döndürür (artık olmayan yıl)', () => {
+    expect(daysBetween(2023, 2, 28, 2023, 3, 1)).toBe(1);
+  });
+  it('daysBetween 2023-12-31 ile 2024-01-01 arasını 1 gün olarak döndürür (yıl sınırı)', () => {
+    expect(daysBetween(2023, 12, 31, 2024, 1, 1)).toBe(1);
+  });
+  it('daysBetween 2024-01-15 ile 2024-01-20 arasını 5 gün olarak döndürür', () => {
+    expect(daysBetween(2024, 1, 15, 2024, 1, 20)).toBe(5);
+  });
+  it('daysBetween 2024-01-01 ile 2025-01-01 arasını 366 gün olarak döndürür (2024 artık yıl)', () => {
+    expect(daysBetween(2024, 1, 1, 2025, 1, 1)).toBe(366);
+  });
+  it('daysBetween 2000-01-01 ile 2400-01-01 arasını 146097 gün olarak döndürür', () => {
+    expect(daysBetween(2000, 1, 1, 2400, 1, 1)).toBe(146097);
+  });
+  it('daysBetween 1900-02-28 ile 1900-03-01 arasını 1 gün olarak döndürür (1900 artık yıl değil)', () => {
+    expect(daysBetween(1900, 2, 28, 1900, 3, 1)).toBe(1);
+  });
+  it('daysBetween ikinci tarih önce ise negatif döndürür: 2024-03-01 ile 2024-02-28 için -2', () => {
+    expect(daysBetween(2024, 3, 1, 2024, 2, 28)).toBe(-2);
+  });
+  it('daysBetween sonuç işaretli olur: ikinci tarih birinciden 1 gün önceyse -1 döndürür', () => {
+    expect(daysBetween(2024, 1, 2, 2024, 1, 1)).toBe(-1);
+  });
+  it('daysBetween sonucu addDays ile tutarlıdır: başlangıca n gün eklenince aradaki fark n olur', () => {
+    const end = addDays(2023, 11, 20, 45);
+    expect(daysBetween(2023, 11, 20, end.year, end.month, end.day)).toBe(45);
   });
 });

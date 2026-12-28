@@ -92,3 +92,18 @@ export function addDays(
   }
   return fromOrdinal(target);
 }
+
+// Signed number of days from the first date to the second (second minus first).
+// Both dates go through toOrdinal, so invalid dates throw RangeError as elsewhere.
+export function daysBetween(
+  year1: number,
+  month1: number,
+  day1: number,
+  year2: number,
+  month2: number,
+  day2: number
+): number {
+  const first = toOrdinal(year1, month1, day1);
+  const second = toOrdinal(year2, month2, day2);
+  return second - first;
+}

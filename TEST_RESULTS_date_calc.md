@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `date_calc.test.ts`, the acceptance suite the task owner approved before any code was written (ts6cde1b10a4c8).
+- Tests: `date_calc.test.ts`, the acceptance suite the task owner approved before any code was written (tse2d162242e89).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 54 passed, 0 failed.
+- Result: 65 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -46,6 +46,17 @@ Written by the delivery server from the recorded test run, not by the coding age
 | dayOfYear > dayOfYear tam sayı olmayan yıl, ay veya gün için RangeError fırlatır | passed |
 | dayOfYear > dayOfYear yıl 0 ise RangeError fırlatır | passed |
 | dayOfYear > dayOfYear yıl 1 için 1 Ocak 1 döndürür | passed |
+| daysBetween > daysBetween 1900-02-28 ile 1900-03-01 arasını 1 gün olarak döndürür (1900 artık yıl değil) | passed |
+| daysBetween > daysBetween 2000-01-01 ile 2400-01-01 arasını 146097 gün olarak döndürür | passed |
+| daysBetween > daysBetween 2023-02-28 ile 2023-03-01 arasını 1 gün olarak döndürür (artık olmayan yıl) | passed |
+| daysBetween > daysBetween 2023-12-31 ile 2024-01-01 arasını 1 gün olarak döndürür (yıl sınırı) | passed |
+| daysBetween > daysBetween 2024-01-01 ile 2025-01-01 arasını 366 gün olarak döndürür (2024 artık yıl) | passed |
+| daysBetween > daysBetween 2024-01-15 ile 2024-01-20 arasını 5 gün olarak döndürür | passed |
+| daysBetween > daysBetween 2024-02-28 ile 2024-03-01 arasını 2 gün olarak döndürür (artık yıl) | passed |
+| daysBetween > daysBetween aynı iki tarih için 0 döndürür | passed |
+| daysBetween > daysBetween ikinci tarih önce ise negatif döndürür: 2024-03-01 ile 2024-02-28 için -2 | passed |
+| daysBetween > daysBetween sonucu addDays ile tutarlıdır: başlangıca n gün eklenince aradaki fark n olur | passed |
+| daysBetween > daysBetween sonuç işaretli olur: ikinci tarih birinciden 1 gün önceyse -1 döndürür | passed |
 | daysInMonth > daysInMonth 1900 yılında Şubatı 28 olarak döndürür | passed |
 | daysInMonth > daysInMonth 30 gün çeken ayları 30 olarak döndürür | passed |
 | daysInMonth > daysInMonth 31 gün çeken ayları 31 olarak döndürür | passed |
