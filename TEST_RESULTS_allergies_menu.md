@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `allergies_menu.test.ts`, the acceptance suite the task owner approved before any code was written (ts2655857f886f).
+- Tests: `allergies_menu.test.ts`, the acceptance suite the task owner approved before any code was written (ts7731df5d94f0).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 39 passed, 0 failed.
+- Result: 45 passed, 0 failed.
 - Reviewer verdict: approved.
 - Program: start it with `node daycare_tracker.ts` (Node.js 24 or newer runs TypeScript directly); the tests started it the same way.
 
@@ -29,17 +29,23 @@ Written by the delivery server from the recorded test run, not by the coding age
 | faturalama > kısmi ödeme borcu ödenen tutar kadar azaltır (1500 borç, 500 ödeme, debt 1000) | passed |
 | faturalama > ödeme borca tam eşitse borç 0 olur | passed |
 | faturalama > ödeme borçtan büyükse fark kredi olarak kalır ve borç negatif görünür (1500 borç, 2000 ödeme, debt -500) | passed |
-| giriş ve alış > arrive, arrivals listesine childId ve time (HH:MM, örn. 08:15) olarak kayıt ekler | passed |
-| giriş ve alış > izinli kişi pickUp ile alırsa pickups listesine childId, collector ve time (örn. 17:40) eklenir | passed |
+| giriş ve alış > arrive, arrivals listesine childId, day (YYYY-MM-DD, örn. 2026-03-15) ve time (HH:MM, örn. 08:15) olarak | passed |
+| giriş ve alış > aynı çocuğun farklı günlerdeki gelişleri her biri kendi day değeriyle ayrı kayıt olarak tutulur | passed |
+| giriş ve alış > izinli kişi pickUp ile alırsa pickups listesine childId, collector, day (YYYY-MM-DD) ve time (örn. 17:40 | passed |
 | giriş ve alış > izinli olmayan birine pickUp Error fırlatır ve pickups listesine hiçbir kayıt eklenmez | passed |
 | program > --data kayit.json verilince kayıtlar bu dosyaya yazılır ve dosyada Ali bulunur | passed |
-| program > 10 TL dakika ücreti, 18:00 kapanış ve 18:20 alış için debt of parent 1: 200 yazar | passed |
-| program > aylık ücret faturalanınca debt komutu debt of parent 1: 1500 yazar | passed |
-| program > fazla ödeme debt of parent 1: -500 olarak görünür, sonraki faturadan düşülür ve debt of parent 1: 1000 olur | passed |
-| program > geliş saati yeniden başlatmadan sonra show ile görünür: Ali 08:15 | passed |
-| program > izinli kişinin alışı yeniden başlatmadan sonra show ile görünür: Ali by Mehmet Kaya 17:40 | passed |
-| program > izinli olmayan Eve için pickup çıkış kodu 2 ile reddedilir; show Ali by Eve 17:40 göstermez, Ali 08:15 gösteri | passed |
+| program > 10 TL dakika ücreti, 18:00 kapanış ve 18:20 alış için 1 numaralı velinin borcu: 200 yazar | passed |
+| program > aylık ücret faturalanınca debt komutu 1 numaralı velinin borcu: 1500 yazar ve debt of parent yazmaz | passed |
+| program > bilinmeyen komut debtt 1 ekrana Bilinmeyen komut: debtt yazar, çıkış kodu 2 olur, ekrana Kayıtlı çocuk yok. ya | passed |
+| program > bilinmeyen komut mevcut kayıtları değiştirmez: debtt 1 sonrası show geliş kaydını gösterir ve 2. 1 adında çocu | passed |
+| program > fazla ödeme 1 numaralı velinin borcu: -500 olarak görünür, sonraki faturadan düşülür ve 1 numaralı velinin bor | passed |
+| program > geç alma ücreti yalnızca alış saatine göre hesaplanır: 2026-03-14 geliş ve 2026-03-15 18:20 alış, 18:00 kapanı | passed |
+| program > izinli olmayan Eve için pickup çıkış kodu 2 ile reddedilir; show Alış: Ali, Eve satırını göstermez ve Geliş: A | passed |
 | program > menu komutu alerjisi olan çocuğu ve eşleşen yemeği gösterir, eşleşmeyen pilav yemeğini göstermez | passed |
+| program > show gün verilince yalnız o günün geliş ve alışları listelenir; gün verilmezse iki günün kayıtları da gösteril | passed |
+| program > tarih yazılmadan verilen geliş, yeniden başlatmadan sonra show içinde Geliş: Ali <bugünün tarihi> 08:15 olarak | passed |
+| program > tarih yazılmadan verilen izinli alış show içinde Alış: Ali, Mehmet Kaya tarafından <bugünün tarihi> 17:40 olar | passed |
+| program > tarihi olmayan eski geliş kaydı silinmez, show içinde Geliş: Ali tarihsiz 08:15 diye görünür ve yeni geliş bug | passed |
 | program > veli, izinli kişi ve alerji yeniden başlatmadan sonra show ile görünür: Ayşe Demir, Mehmet Kaya, süt | passed |
 | program > çok kelimeli çocuk adı --data verilmeden eklenir ve program yeniden başlatılınca show ile görünür | passed |
 | veri > veri serialize ve deserialize ile yazılıp okununca aynı veri çıkar | passed |
