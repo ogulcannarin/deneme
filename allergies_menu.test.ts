@@ -70,19 +70,30 @@ describe('çocuk ve veli kaydı', () => {
 });
 
 describe('giriş ve alış', () => {
-  it('arrive, arrivals listesine childId ve time (HH:MM, örn. 08:15) olarak kayıt ekler', () => {
+  it('arrive, arrivals listesine childId, day (YYYY-MM-DD, örn. 2026-03-15) ve time (HH:MM, örn. 08:15) olarak kayıt ekler', () => {
     const d = emptyData();
     const id = new Registry(d).addChild('Ali');
-    new Attendance(d).arrive(id, '08:15');
-    expect(d.arrivals).toEqual([{ childId: 1, time: '08:15' }]);
+    new Attendance(d).arrive(id, '2026-03-15', '08:15');
+    expect(d.arrivals).toEqual([{ childId: 1, day: '2026-03-15', time: '08:15' }]);
   });
-  it('izinli kişi pickUp ile alırsa pickups listesine childId, collector ve time (örn. 17:40) eklenir', () => {
+  it('aynı çocuğun farklı günlerdeki gelişleri her biri kendi day değeriyle ayrı kayıt olarak tutulur', () => {
+    const d = emptyData();
+    const id = new Registry(d).addChild('Ali');
+    const att = new Attendance(d);
+    att.arrive(id, '2026-03-14', '08:15');
+    att.arrive(id, '2026-03-15', '08:20');
+    expect(d.arrivals).toEqual([
+      { childId: 1, day: '2026-03-14', time: '08:15' },
+      { childId: 1, day: '2026-03-15', time: '08:20' },
+    ]);
+  });
+  it('izinli kişi pickUp ile alırsa pickups listesine childId, collector, day (YYYY-MM-DD) ve time (örn. 17:40) eklenir', () => {
     const d = emptyData();
     const r = new Registry(d);
     const id = r.addChild('Ali');
     r.addPickupPerson(id, 'Mehmet');
-    new Attendance(d).pickUp(id, 'Mehmet', '17:40');
-    expect(d.pickups).toEqual([{ childId: 1, collector: 'Mehmet', time: '17:40' }]);
+    new Attendance(d).pickUp(id, 'Mehmet', '2026-03-15', '17:40');
+    expect(d.pickups).toEqual([{ childId: 1, collector: 'Mehmet', day: '2026-03-15', time: '17:40' }]);
   });
   it('izinli olmayan birine pickUp Error fırlatır ve pickups listesine hiçbir kayıt eklenmez', () => {
     const d = emptyData();
@@ -90,7 +101,7 @@ describe('giriş ve alış', () => {
     const id = r.addChild('Ali');
     r.addPickupPerson(id, 'Mehmet');
     const att = new Attendance(d);
-    expect(() => att.pickUp(id, 'Eve', '17:40')).toThrow(Error);
+    expect(() => att.pickUp(id, 'Eve', '2026-03-15', '17:40')).toThrow(Error);
     expect(d.pickups).toEqual([]);
   });
 });
@@ -250,55 +261,88 @@ describe('program', () => {
     runProgram("daycare_tracker.ts", {"args": ["allergy", "1", "süt"]});
     runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Ayşe Demir", "Mehmet Kaya", "süt"]});
   });
-  it('geliş saati yeniden başlatmadan sonra show ile görünür: Ali 08:15', () => {
+  it('tarih yazılmadan verilen geliş, yeniden başlatmadan sonra show içinde Geliş: Ali <bugünün tarihi> 08:15 olarak görünür', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "08:15"]});
-    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Ali 08:15"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Geliş: Ali {today} 08:15"]});
   });
-  it('izinli kişinin alışı yeniden başlatmadan sonra show ile görünür: Ali by Mehmet Kaya 17:40', () => {
+  it('tarih yazılmadan verilen izinli alış show içinde Alış: Ali, Mehmet Kaya tarafından <bugünün tarihi> 17:40 olarak görünür ve by yazmaz', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["add-pickup", "1", "Mehmet Kaya"]});
     runProgram("daycare_tracker.ts", {"args": ["pickup", "1", "Mehmet Kaya", "17:40"]});
-    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Ali by Mehmet Kaya 17:40"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Alış: Ali, Mehmet Kaya tarafından {today} 17:40"], "hides": ["Ali by Mehmet Kaya"]});
   });
-  it('izinli olmayan Eve için pickup çıkış kodu 2 ile reddedilir; show Ali by Eve 17:40 göstermez, Ali 08:15 gösterir', () => {
+  it('izinli olmayan Eve için pickup çıkış kodu 2 ile reddedilir; show Alış: Ali, Eve satırını göstermez ve Geliş: Ali <bugünün tarihi> 08:15 satırını gösterir', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["add-pickup", "1", "Mehmet"]});
     runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "08:15"]});
     runProgram("daycare_tracker.ts", {"args": ["pickup", "1", "Eve", "17:40"], "exit_code": 2});
-    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Ali 08:15"], "hides": ["Ali by Eve 17:40"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Geliş: Ali {today} 08:15"], "hides": ["Alış: Ali, Eve"]});
   });
   it('menu komutu alerjisi olan çocuğu ve eşleşen yemeği gösterir, eşleşmeyen pilav yemeğini göstermez', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["allergy", "1", "Süt"]});
     runProgram("daycare_tracker.ts", {"args": ["menu", "süt çorbası,pilav"], "shows": ["Ali", "süt çorbası"], "hides": ["pilav"]});
   });
-  it('aylık ücret faturalanınca debt komutu debt of parent 1: 1500 yazar', () => {
+  it('aylık ücret faturalanınca debt komutu 1 numaralı velinin borcu: 1500 yazar ve debt of parent yazmaz', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["add-parent", "1", "Ayşe"]});
     runProgram("daycare_tracker.ts", {"args": ["set-fee", "1", "1500"]});
     runProgram("daycare_tracker.ts", {"args": ["bill", "2026-03"]});
-    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["debt of parent 1: 1500"]});
+    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["1 numaralı velinin borcu: 1500"], "hides": ["debt of parent"]});
   });
-  it('fazla ödeme debt of parent 1: -500 olarak görünür, sonraki faturadan düşülür ve debt of parent 1: 1000 olur', () => {
+  it('fazla ödeme 1 numaralı velinin borcu: -500 olarak görünür, sonraki faturadan düşülür ve 1 numaralı velinin borcu: 1000 olur', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["add-parent", "1", "Ayşe"]});
     runProgram("daycare_tracker.ts", {"args": ["set-fee", "1", "1500"]});
     runProgram("daycare_tracker.ts", {"args": ["bill", "2026-03"]});
     runProgram("daycare_tracker.ts", {"args": ["pay", "1", "2000"]});
-    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["debt of parent 1: -500"]});
+    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["1 numaralı velinin borcu: -500"]});
     runProgram("daycare_tracker.ts", {"args": ["bill", "2026-04"]});
-    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["debt of parent 1: 1000"]});
+    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["1 numaralı velinin borcu: 1000"]});
   });
-  it('10 TL dakika ücreti, 18:00 kapanış ve 18:20 alış için debt of parent 1: 200 yazar', () => {
+  it('10 TL dakika ücreti, 18:00 kapanış ve 18:20 alış için 1 numaralı velinin borcu: 200 yazar', () => {
     runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
     runProgram("daycare_tracker.ts", {"args": ["add-parent", "1", "Ayşe"]});
     runProgram("daycare_tracker.ts", {"args": ["add-pickup", "1", "Mehmet"]});
     runProgram("daycare_tracker.ts", {"args": ["set-late-fee", "10", "18:00"]});
     runProgram("daycare_tracker.ts", {"args": ["pickup", "1", "Mehmet", "18:20"]});
-    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["debt of parent 1: 200"]});
+    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["1 numaralı velinin borcu: 200"]});
   });
   it('--data kayit.json verilince kayıtlar bu dosyaya yazılır ve dosyada Ali bulunur', () => {
     runProgram("daycare_tracker.ts", {"args": ["--data", "kayit.json", "add-child", "Ali"], "creates": {"kayit.json": ["Ali"]}});
+  });
+  it('show gün verilince yalnız o günün geliş ve alışları listelenir; gün verilmezse iki günün kayıtları da gösterilir', () => {
+    runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
+    runProgram("daycare_tracker.ts", {"args": ["add-pickup", "1", "Mehmet"]});
+    runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "2026-03-15", "08:15"]});
+    runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "2026-03-16", "08:20"]});
+    runProgram("daycare_tracker.ts", {"args": ["pickup", "1", "Mehmet", "2026-03-15", "17:40"]});
+    runProgram("daycare_tracker.ts", {"args": ["show", "2026-03-15"], "shows": ["Ali", "Geliş: Ali 2026-03-15 08:15", "Alış: Ali, Mehmet tarafından 2026-03-15 17:40"], "hides": ["2026-03-16"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Geliş: Ali 2026-03-16 08:20", "Geliş: Ali 2026-03-15 08:15"]});
+  });
+  it('tarihi olmayan eski geliş kaydı silinmez, show içinde Geliş: Ali tarihsiz 08:15 diye görünür ve yeni geliş bugünün tarihiyle eklenir', () => {
+    runProgram("daycare_tracker.ts", {"files": {"kres_kayitlari.json": "{\"nextChildId\":2,\"nextParentId\":1,\"children\":[{\"id\":1,\"name\":\"Ali\",\"pickupPersons\":[],\"allergies\":[],\"monthlyFee\":null,\"billedMonths\":[],\"balance\":0}],\"parents\":[],\"arrivals\":[{\"childId\":1,\"time\":\"08:15\"}],\"pickups\":[],\"closingTime\":null,\"latePerMinute\":0}"}, "args": ["show"], "shows": ["Geliş: Ali tarihsiz 08:15"]});
+    runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "08:20"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Geliş: Ali tarihsiz 08:15", "Geliş: Ali {today} 08:20"]});
+  });
+  it('bilinmeyen komut debtt 1 ekrana Bilinmeyen komut: debtt yazar, çıkış kodu 2 olur, ekrana Kayıtlı çocuk yok. yazar ve çocuk kaydetmez', () => {
+    runProgram("daycare_tracker.ts", {"args": ["debtt", "1"], "exit_code": 2, "shows": ["Bilinmeyen komut: debtt"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Kayıtlı çocuk yok."]});
+  });
+  it('bilinmeyen komut mevcut kayıtları değiştirmez: debtt 1 sonrası show geliş kaydını gösterir ve 2. 1 adında çocuk oluşmaz', () => {
+    runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
+    runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "08:15"]});
+    runProgram("daycare_tracker.ts", {"args": ["debtt", "1"], "exit_code": 2, "shows": ["Bilinmeyen komut: debtt"]});
+    runProgram("daycare_tracker.ts", {"args": ["show"], "shows": ["Geliş: Ali {today} 08:15"], "hides": ["2. 1 |"]});
+  });
+  it('geç alma ücreti yalnızca alış saatine göre hesaplanır: 2026-03-14 geliş ve 2026-03-15 18:20 alış, 18:00 kapanışta borç 200 olur', () => {
+    runProgram("daycare_tracker.ts", {"args": ["add-child", "Ali"]});
+    runProgram("daycare_tracker.ts", {"args": ["add-parent", "1", "Ayşe"]});
+    runProgram("daycare_tracker.ts", {"args": ["add-pickup", "1", "Mehmet"]});
+    runProgram("daycare_tracker.ts", {"args": ["set-late-fee", "10", "18:00"]});
+    runProgram("daycare_tracker.ts", {"args": ["arrive", "1", "2026-03-14", "08:15"]});
+    runProgram("daycare_tracker.ts", {"args": ["pickup", "1", "Mehmet", "2026-03-15", "18:20"]});
+    runProgram("daycare_tracker.ts", {"args": ["debt", "1"], "shows": ["1 numaralı velinin borcu: 200"]});
   });
 });
