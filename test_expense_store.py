@@ -161,6 +161,68 @@ class ExpenseStoreTests(unittest.TestCase):
         store.add('1.250,00', 'kira', '2024-03-07')
         self.assertEqual(store.largest(2024, 3, 1), [('2024-03-07', '1.250,00', 'kira')])
 
+    def test_taksit_aylara_bolunur(self):
+        "add_installments('100,00', 'kira', '2024-03-05', 3) üç kayıt verir: Mart, Nisan, Mayıs 2024 (gün 05); tutarlar '33,33', '33,33', '33,34'."
+        store = ExpenseStore(new_path())
+        store.add_installments('100,00', 'kira', '2024-03-05', 3)
+        self.assertEqual(store.entries(), [('2024-03-05', '33,33', 'kira'), ('2024-04-05', '33,33', 'kira'), ('2024-05-05', '33,34', 'kira')])
+
+    def test_taksit_toplami_tutara_esit(self):
+        "add_installments('100,00', 'x', '2024-03-05', 7) taksitleri ilk altısı '14,28', sonuncusu '14,32' olur; toplam tam 100,00 eder (kuruş kaybı yok)."
+        store = ExpenseStore(new_path())
+        store.add_installments('100,00', 'x', '2024-03-05', 7)
+        expected = [('2024-03-05', '14,28', 'x'), ('2024-04-05', '14,28', 'x'), ('2024-05-05', '14,28', 'x'), ('2024-06-05', '14,28', 'x'), ('2024-07-05', '14,28', 'x'), ('2024-08-05', '14,28', 'x'), ('2024-09-05', '14,32', 'x')]
+        self.assertEqual(store.entries(), expected)
+
+    def test_taksit_ay_sonu_gunu(self):
+        "add_installments('30,00', 'a', '2024-01-31', 3) tarihleri 2024-01-31, 2024-02-29 (şubat sonu), 2024-03-31 olur; her taksit '10,00'."
+        store = ExpenseStore(new_path())
+        store.add_installments('30,00', 'a', '2024-01-31', 3)
+        self.assertEqual(store.entries(), [('2024-01-31', '10,00', 'a'), ('2024-02-29', '10,00', 'a'), ('2024-03-31', '10,00', 'a')])
+
+    def test_taksit_yil_gecisi(self):
+        "add_installments('30,00', 'a', '2023-11-15', 3) tarihleri 2023-11-15, 2023-12-15, 2024-01-15 olur."
+        store = ExpenseStore(new_path())
+        store.add_installments('30,00', 'a', '2023-11-15', 3)
+        self.assertEqual([kayit[0] for kayit in store.entries()], ['2023-11-15', '2023-12-15', '2024-01-15'])
+
+    def test_taksit_tek_taksit(self):
+        "add_installments('50,00', 'x', '2024-03-05', 1) tam bir kayıt ekler: [('2024-03-05', '50,00', 'x')]."
+        store = ExpenseStore(new_path())
+        store.add_installments('50,00', 'x', '2024-03-05', 1)
+        self.assertEqual(store.entries(), [('2024-03-05', '50,00', 'x')])
+
+    def test_taksit_ay_toplamina_girer(self):
+        "add_installments('100,00', 'kira', '2024-03-05', 3) sonrası month_total: Mart 2024 Decimal('33.33'), Nisan 2024 Decimal('33.33'), Mayıs 2024 Decimal('33.34')."
+        store = ExpenseStore(new_path())
+        store.add_installments('100,00', 'kira', '2024-03-05', 3)
+        self.assertEqual(store.month_total(2024, 3), Decimal('33.33'))
+        self.assertEqual(store.month_total(2024, 4), Decimal('33.33'))
+        self.assertEqual(store.month_total(2024, 5), Decimal('33.34'))
+
+    def test_taksit_gecersiz_tutar_valueerror(self):
+        "add_installments(tutar, 'x', '2024-03-05', 3) şu tutarları ValueError ile reddeder: '12.50', '-5,00', 'abc', '' (add ile aynı kurallar)."
+        store = ExpenseStore(new_path())
+        for bad in ['12.50', '-5,00', 'abc', '']:
+            with self.assertRaises(ValueError):
+                store.add_installments(bad, 'x', '2024-03-05', 3)
+
+    def test_taksit_gecersiz_sayi_valueerror(self):
+        "add_installments('100,00', 'x', '2024-03-05', 0) ve taksit sayısı -1 ValueError verir; taksit sayısı 0 ve altı kabul edilmez."
+        store = ExpenseStore(new_path())
+        for bad in [0, -1]:
+            with self.assertRaises(ValueError):
+                store.add_installments('100,00', 'x', '2024-03-05', bad)
+
+    def test_taksit_dosyada_kalir(self):
+        "add_installments('100,00', 'kira', '2024-03-05', 3) sonrası aynı dosya yoluyla yeni ExpenseStore aynı üç taksit kaydını ve Mart 2024 toplamı Decimal('33.33') döner."
+        path = new_path()
+        first = ExpenseStore(path)
+        first.add_installments('100,00', 'kira', '2024-03-05', 3)
+        second = ExpenseStore(path)
+        self.assertEqual(second.entries(), [('2024-03-05', '33,33', 'kira'), ('2024-04-05', '33,33', 'kira'), ('2024-05-05', '33,34', 'kira')])
+        self.assertEqual(second.month_total(2024, 3), Decimal('33.33'))
+
 
 class HarcamaProgramTests(unittest.TestCase):
     def test_listele_kaydedilen_harcamayi_gosterir(self):
@@ -268,3 +330,30 @@ class HarcamaProgramTests(unittest.TestCase):
     def test_en_buyuk_gecersiz_ay_cikis_kodu_2(self):
         'en-buyuk 2024-13 2 (gecersiz ay) hata ile biter; cikis kodu 2 olur.'
         run_program(self, "harcama.py", args=["en-buyuk", "2024-13", "2"], exit_code=2)
+
+    def test_taksit_bu_ay_listelenir_ve_kalir(self):
+        'taksit 100 3 kira ile bolunen taksitlerden bu ayinki "{today} 33,33 kira" olarak listelenir; kapatilip acildiktan sonra da gorunur.'
+        run_program(self, "harcama.py", args=["taksit", "100", "3", "kira"])
+        run_program(self, "harcama.py", args=["listele"], shows=["{today} 33,33 kira"])
+
+    def test_taksit_toplam_yalniz_bu_ay_taksidi(self):
+        'taksit 100 3 kira sonrasi "toplam" yalnizca bu ayin taksitini "Bu ayın toplamı: 33,33" olarak gosterir; "100,00" ve "66,66" gostermez.'
+        run_program(self, "harcama.py", args=["taksit", "100", "3", "kira"])
+        run_program(self, "harcama.py", args=["toplam"], shows=["Bu ayın toplamı: 33,33"], hides=["100,00", "66,66"])
+
+    def test_taksit_cok_kelimeli_aciklama(self):
+        'taksit 100 2 kira ve aidat ile kaydedilen taksitler "listele" ciktisinda "{today} 50,00 kira ve aidat" olarak gorunur.'
+        run_program(self, "harcama.py", args=["taksit", "100", "2", "kira", "ve", "aidat"])
+        run_program(self, "harcama.py", args=["listele"], shows=["{today} 50,00 kira ve aidat"])
+
+    def test_taksit_sayisi_sifir_cikis_kodu_2(self):
+        'taksit 100 0 kira (taksit sayisi 0) hata ile biter; cikis kodu 2 olur.'
+        run_program(self, "harcama.py", args=["taksit", "100", "0", "kira"], exit_code=2)
+
+    def test_taksit_harfli_sayi_cikis_kodu_2(self):
+        'taksit 100 abc kira (taksit sayisi harf) hata ile biter; cikis kodu 2 olur.'
+        run_program(self, "harcama.py", args=["taksit", "100", "abc", "kira"], exit_code=2)
+
+
+if __name__ == "__main__":
+    unittest.main()
