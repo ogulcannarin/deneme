@@ -1,3 +1,5 @@
+import re
+
 _ASCII_DIGITS = '0123456789'
 _HYPHEN = '-'
 _UNREADABLE = '?'
@@ -6,6 +8,11 @@ _ISBN10_LENGTH = 10
 _ISBN10_CHECK_X = 'X'
 _ISBN10_CHECK_X_VALUE = 10
 _ISBN13_PREFIX = '978'
+
+# Candidate: a maximal run of ASCII digits and hyphens with an optional trailing uppercase X.
+# The lookbehind/lookahead reject candidates glued to a longer digit, hyphen or X run.
+# Non-nested character classes keep the scan linear.
+_ISBN_CANDIDATE = re.compile(r'(?<![0-9X\-])[0-9\-]+X?(?![0-9X\-])')
 
 
 def is_valid_isbn13(code: str) -> bool:
@@ -80,3 +87,24 @@ def recover_isbn13(code: str) -> str:
     if len(candidates) != 1:
         raise ValueError('could not recover a unique ISBN-13: ' + repr(code))
     return candidates[0]
+
+
+def find_isbns(text: str) -> list[str]:
+    """Return every valid ISBN-10 or ISBN-13 found in text, in order of appearance.
+
+    Each result is the substring exactly as written (hyphens kept); hyphens at the
+    edges of a match are not part of the ISBN and are trimmed. Duplicates are kept.
+    Only codes that pass the existing check-digit validators are returned.
+    Separators are hyphens only; a trailing uppercase 'X' is accepted only for the
+    10-character form. Non-string input (None, int, bytes, list, ...) returns [].
+    """
+    if not isinstance(text, str):
+        return []
+    found: list[str] = []
+    for match in _ISBN_CANDIDATE.finditer(text):
+        core = match.group().strip(_HYPHEN)
+        if not core:
+            continue
+        if is_valid_isbn13(core) or is_valid_isbn10(core):
+            found.append(core)
+    return found

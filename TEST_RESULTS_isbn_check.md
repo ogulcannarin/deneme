@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `test_isbn_check.py`, the acceptance suite the task owner approved before any code was written (ts3fbee777addb).
+- Tests: `test_isbn_check.py`, the acceptance suite the task owner approved before any code was written (ts9492e21c2c64).
 - Run: docker sandbox, `python -m unittest -v test_isbn_check.py`.
-- Result: 44 passed, 0 failed.
+- Result: 57 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -15,6 +15,19 @@ Written by the delivery server from the recorded test run, not by the coding age
 | test_ardisik_tireler_yok_sayilir | passed |
 | test_bos_metin_gecersiz | passed |
 | test_bosluk_iceren_kod_gecersiz | passed |
+| test_bul_bos_metin | passed |
+| test_bul_bosluklu_rakamlar_atlanir | passed |
+| test_bul_buyuk_x_kabul | passed |
+| test_bul_gecersiz_10_atlanir | passed |
+| test_bul_gecersiz_13_atlanir | passed |
+| test_bul_isbn_yok_bos_liste | passed |
+| test_bul_karisik_sirali | passed |
+| test_bul_kucuk_x_kabul_edilmez | passed |
+| test_bul_noktalama_ayrac | passed |
+| test_bul_tek_isbn_metin_basi_sonu | passed |
+| test_bul_tekrar_her_gecis | passed |
+| test_bul_tireler_korunur | passed |
+| test_bul_uzun_metin | passed |
 | test_donusum_13_hane_gecerli | passed |
 | test_donusum_ornek | passed |
 | test_donusum_sifir_saglama | passed |
