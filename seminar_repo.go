@@ -80,6 +80,12 @@ func (r *SeminarRepo) SetStudents(code string, students []string) error {
 	return nil
 }
 
+// removeSeminar deletes a seminar and its student list from the repository.
+func (r *SeminarRepo) removeSeminar(code string) {
+	delete(r.seminars, code)
+	delete(r.students, code)
+}
+
 // Snapshot serializes the repository, one CODE|seats|title|students line per seminar.
 func (r *SeminarRepo) Snapshot() string {
 	codes := r.Codes()

@@ -1,10 +1,11 @@
 package product_test
 
 import (
-	"errors"
-	"testing"
+    "errors"
+    "strings"
+    "testing"
 
-	"product"
+    "product"
 )
 
 var lf = string(rune(10))
@@ -682,4 +683,207 @@ func TestSeminarTransfer(t *testing.T) {
 			t.Errorf("Transfer error = %v, want ErrSeminarNotFound", err)
 		}
 	})
+}
+
+func enrollAll(t *testing.T, svc *product.SeminarService, code string, students ...string) {
+    t.Helper()
+    for _, st := range students {
+        if err := svc.Enroll(code, st); err != nil {
+            t.Fatalf("Enroll(%q, %q) unexpected error: %v", code, st, err)
+        }
+    }
+}
+
+func TestSeminarCancel(t *testing.T) {
+    t.Run("Cancel, iptal edilen seminerin kodunu depodan kaldırır; Get, Codes ve Snapshot onu içermez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 3)
+        openSem(t, svc, "FIZ101", 3)
+        if _, err := svc.Cancel("MAT101", "FIZ101"); err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if _, err := r.Get("MAT101"); !errors.Is(err, product.ErrSeminarNotFound) {
+            t.Errorf("Get error = %v, want ErrSeminarNotFound", err)
+        }
+        if codes := r.Codes(); !sameList(codes, []string{"FIZ101"}) {
+            t.Errorf("Codes() = %v, want [FIZ101]", codes)
+        }
+        if snap := r.Snapshot(); strings.Contains(snap, "MAT101") {
+            t.Errorf("Snapshot() = %q still contains MAT101", snap)
+        }
+    })
+
+    t.Run("Cancel, hedefte yeterli koltuk varsa tüm öğrencileri hedefe ekler, boş liste döndürür ve iptal edilen seminerdeki öğrencileri kaldırır", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 2)
+        openSem(t, svc, "FIZ101", 5)
+        enrollAll(t, svc, "MAT101", "veli", "ali")
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if len(unplaced) != 0 {
+            t.Errorf("unplaced = %v, want empty", unplaced)
+        }
+        st, err := r.Students("FIZ101")
+        if err != nil || !sameList(st, []string{"ali", "veli"}) {
+            t.Errorf("FIZ101 students = %v, %v; want [ali veli]", st, err)
+        }
+        if sched := svc.Schedule("ali"); !sameList(sched, []string{"FIZ101"}) {
+            t.Errorf("Schedule(ali) = %v, want [FIZ101]", sched)
+        }
+    })
+
+    t.Run("Cancel, hedefte az boş koltuk varsa öğrencileri ad sırasıyla yerleştirir ve yerleşemeyenleri sıralı liste olarak döndürür", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 3)
+        openSem(t, svc, "FIZ101", 2)
+        enrollAll(t, svc, "MAT101", "zeynep", "ali", "mehmet")
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if !sameList(unplaced, []string{"zeynep"}) {
+            t.Errorf("unplaced = %v, want [zeynep]", unplaced)
+        }
+        st, _ := r.Students("FIZ101")
+        if !sameList(st, []string{"ali", "mehmet"}) {
+            t.Errorf("FIZ101 students = %v, want [ali mehmet]", st)
+        }
+    })
+
+    t.Run("Cancel, birden fazla yerleşemeyen öğrenciyi ad sırasına göre sıralı olarak döndürür", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 4)
+        openSem(t, svc, "FIZ101", 1)
+        enrollAll(t, svc, "MAT101", "zeynep", "mehmet", "ayse", "ali")
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if !sameList(unplaced, []string{"ayse", "mehmet", "zeynep"}) {
+            t.Errorf("unplaced = %v, want [ayse mehmet zeynep]", unplaced)
+        }
+        st, _ := r.Students("FIZ101")
+        if !sameList(st, []string{"ali"}) {
+            t.Errorf("FIZ101 students = %v, want [ali]", st)
+        }
+    })
+
+    t.Run("Cancel, hedefte boş koltuk yoksa tüm öğrencileri yerleşemeyenler listesine koyar ve hedefin kaydını değiştirmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 2)
+        openSem(t, svc, "FIZ101", 1)
+        enrollAll(t, svc, "MAT101", "ali", "veli")
+        enrollAll(t, svc, "FIZ101", "ayse")
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if !sameList(unplaced, []string{"ali", "veli"}) {
+            t.Errorf("unplaced = %v, want [ali veli]", unplaced)
+        }
+        st, _ := r.Students("FIZ101")
+        if !sameList(st, []string{"ayse"}) {
+            t.Errorf("FIZ101 students = %v, want [ayse]", st)
+        }
+        if codes := r.Codes(); !sameList(codes, []string{"FIZ101"}) {
+            t.Errorf("Codes() = %v, want [FIZ101]", codes)
+        }
+    })
+
+    t.Run("Cancel, hedef seminer yoksa öğrencisi olmayan seminerde bile ErrSeminarNotFound döndürür ve iptal edilen seminer değişmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 2)
+        _, err := svc.Cancel("MAT101", "FIZ101")
+        if !errors.Is(err, product.ErrSeminarNotFound) {
+            t.Errorf("Cancel error = %v, want ErrSeminarNotFound", err)
+        }
+        if _, err := r.Get("MAT101"); err != nil {
+            t.Errorf("MAT101 should still exist, Get error = %v", err)
+        }
+    })
+
+    t.Run("Cancel, iptal edilecek seminer yoksa ErrSeminarNotFound döndürür ve depo değişmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "FIZ101", 2)
+        _, err := svc.Cancel("MAT101", "FIZ101")
+        if !errors.Is(err, product.ErrSeminarNotFound) {
+            t.Errorf("Cancel error = %v, want ErrSeminarNotFound", err)
+        }
+        if codes := r.Codes(); !sameList(codes, []string{"FIZ101"}) {
+            t.Errorf("Codes() = %v, want [FIZ101]", codes)
+        }
+    })
+
+    t.Run("Cancel, hedef olarak iptal edilen seminerin kendisi verilirse ErrSeminarRule döndürür ve hiçbir kayıt değişmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 3)
+        enrollAll(t, svc, "MAT101", "ali")
+        _, err := svc.Cancel("MAT101", "MAT101")
+        if !errors.Is(err, product.ErrSeminarRule) {
+            t.Errorf("Cancel error = %v, want ErrSeminarRule", err)
+        }
+        st, err := r.Students("MAT101")
+        if err != nil || !sameList(st, []string{"ali"}) {
+            t.Errorf("MAT101 students = %v, %v; want [ali]", st, err)
+        }
+    })
+
+    t.Run("Cancel, hedef seminer daha önce iptal edilmişse ErrSeminarNotFound döndürür ve iptal edilen seminer ile öğrencileri değişmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 3)
+        openSem(t, svc, "FIZ101", 3)
+        openSem(t, svc, "KIM101", 3)
+        enrollAll(t, svc, "MAT101", "ali")
+        if _, err := svc.Cancel("FIZ101", "KIM101"); err != nil {
+            t.Fatalf("first Cancel unexpected error: %v", err)
+        }
+        _, err := svc.Cancel("MAT101", "FIZ101")
+        if !errors.Is(err, product.ErrSeminarNotFound) {
+            t.Errorf("Cancel error = %v, want ErrSeminarNotFound", err)
+        }
+        st, err := r.Students("MAT101")
+        if err != nil || !sameList(st, []string{"ali"}) {
+            t.Errorf("MAT101 students = %v, %v; want [ali]", st, err)
+        }
+        if codes := r.Codes(); !sameList(codes, []string{"KIM101", "MAT101"}) {
+            t.Errorf("Codes() = %v, want [KIM101 MAT101]", codes)
+        }
+    })
+
+    t.Run("Cancel, hedefte zaten kayıtlı olan öğrenci yeni koltuk kullanmadan yerleşmiş sayılır ve yerleşemeyenlerde listelenmez", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 3)
+        openSem(t, svc, "FIZ101", 2)
+        enrollAll(t, svc, "MAT101", "ali", "ayse")
+        enrollAll(t, svc, "FIZ101", "ayse")
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if len(unplaced) != 0 {
+            t.Errorf("unplaced = %v, want empty", unplaced)
+        }
+        st, _ := r.Students("FIZ101")
+        if !sameList(st, []string{"ali", "ayse"}) {
+            t.Errorf("FIZ101 students = %v, want [ali ayse]", st)
+        }
+    })
+
+    t.Run("Cancel, öğrencisi olmayan seminerin iptali hata vermeden tamamlanır ve boş liste döndürür", func(t *testing.T) {
+        svc, r := newSvc()
+        openSem(t, svc, "MAT101", 2)
+        openSem(t, svc, "FIZ101", 2)
+        unplaced, err := svc.Cancel("MAT101", "FIZ101")
+        if err != nil {
+            t.Fatalf("Cancel unexpected error: %v", err)
+        }
+        if len(unplaced) != 0 {
+            t.Errorf("unplaced = %v, want empty", unplaced)
+        }
+        if codes := r.Codes(); !sameList(codes, []string{"FIZ101"}) {
+            t.Errorf("Codes() = %v, want [FIZ101]", codes)
+        }
+    })
 }
