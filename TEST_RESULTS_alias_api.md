@@ -2,9 +2,9 @@
 
 Written by the delivery server from the recorded test run, not by the coding agent.
 
-- Tests: `alias_api.test.ts`, the acceptance suite the task owner approved before any code was written (tse9cb0f49ada7).
+- Tests: `alias_api.test.ts`, the acceptance suite the task owner approved before any code was written (tsc97628a91c60).
 - Run: the pinned TypeScript sandbox image; the result is bound to a signed receipt.
-- Result: 45 passed, 0 failed.
+- Result: 63 passed, 0 failed.
 - Reviewer verdict: approved.
 
 | Test | Result |
@@ -54,3 +54,21 @@ Written by the delivery server from the recorded test run, not by the coding age
 | servis > resolve adresi döndürür ve tıklanma sayısını 1 artırır | passed |
 | servis > yalnız rakamlardan oluşan 3 karakterlik kod kabul edilir | passed |
 | servis > yeni kodun tıklanma sayısı 0 döner | passed |
+| yönlendirme > GET /links/<kod>/history 200 ve { code, history } döner; liste servis history sırasıyla aynıdır | passed |
+| yönlendirme > GET /links/<kod>/history bilinmeyen kodda 404 döner ve gövde yalnız string error alanı içerir | passed |
+| yönlendirme > GET /links/<kod>/stats yönlendirmeden sonra yine yalnız { code, url, hits } döner | passed |
+| yönlendirme > POST /links/<kod>/target 200 ve { code, url } döner ve adresi değiştirir | passed |
+| yönlendirme > POST /links/<kod>/target bilinmeyen kodda 404 döner ve gövde yalnız string error alanı içerir | passed |
+| yönlendirme > POST /links/<kod>/target geçersiz adresle 400 döner ve adres değişmez | passed |
+| yönlendirme > POST /links/<kod>/target url eksikse veya metin değilse 400 döner ve gövde yalnız string error alanı içeri | passed |
+| yönlendirme > her adresin açılış sayısı ayrıdır; eski adreslerin sayıları ile güncel adresin açılışları toplam hits değe | passed |
+| yönlendirme > history bilinmeyen kodda NotFoundError fırlatır | passed |
+| yönlendirme > history güncel adresi içermez; güncel adresteki açılışlar listeye girmez | passed |
+| yönlendirme > history her eski adresi, en eskisi önce olacak şekilde, o adresteyken yapılan açılış sayısıyla listeler | passed |
+| yönlendirme > history yönlendirilmemiş bir kod için boş dizi döner | passed |
+| yönlendirme > retarget bilinmeyen kodda NotFoundError fırlatır ve mevcut bir kodun adresini değiştirmez | passed |
+| yönlendirme > retarget bir kodun adresini değiştirir; sonrasında resolve yeni adresi döndürür | passed |
+| yönlendirme > retarget http:// veya https:// ile başlamayan adresle RangeError fırlatır ve adresi değiştirmez | passed |
+| yönlendirme > retarget https:// ile başlayan adresi de http:// ile başlayan adresi de kabul eder | passed |
+| yönlendirme > retarget sonrası kodun toplam tıklanma sayısı eski değerinden devam eder | passed |
+| yönlendirme > yönlendirme sonrası yeni adresin açılış sayacı 0 ile başlar | passed |

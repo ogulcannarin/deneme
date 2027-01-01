@@ -77,6 +77,41 @@ function removeLink(service: AliasService, code: string): Res {
   }
 }
 
+function retargetLink(
+  service: AliasService,
+  code: string,
+  body: Record<string, unknown> | undefined
+): Res {
+  const url = body === undefined ? undefined : body.url;
+  if (typeof url !== "string") {
+    return fail(400, "url must be a string");
+  }
+  try {
+    service.retarget(code, url);
+    return { status: 200, body: { code, url } };
+  } catch (e) {
+    if (e instanceof NotFoundError) {
+      return notFound(e.message);
+    }
+    if (e instanceof RangeError) {
+      return fail(400, e.message);
+    }
+    throw e;
+  }
+}
+
+function historyLink(service: AliasService, code: string): Res {
+  try {
+    const history = service.history(code);
+    return { status: 200, body: { code, history } };
+  } catch (e) {
+    if (e instanceof NotFoundError) {
+      return notFound(e.message);
+    }
+    throw e;
+  }
+}
+
 export function handle(
   service: AliasService,
   req: { method: string; path: string; body?: Record<string, unknown> }
@@ -101,6 +136,22 @@ export function handle(
     const code = rest.slice(0, rest.length - "/stats".length);
     if (method === "GET" && isSegment(code)) {
       return stats(service, code);
+    }
+    return notFound("not found");
+  }
+
+  if (rest.endsWith("/target")) {
+    const code = rest.slice(0, rest.length - "/target".length);
+    if (method === "POST" && isSegment(code)) {
+      return retargetLink(service, code, req.body);
+    }
+    return notFound("not found");
+  }
+
+  if (rest.endsWith("/history")) {
+    const code = rest.slice(0, rest.length - "/history".length);
+    if (method === "GET" && isSegment(code)) {
+      return historyLink(service, code);
     }
     return notFound("not found");
   }

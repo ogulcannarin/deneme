@@ -317,3 +317,201 @@ describe('HTTP arayüzü', () => {
     }
   });
 });
+
+describe('yönlendirme', () => {
+  it('retarget bir kodun adresini değiştirir; sonrasında resolve yeni adresi döndürür', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.retarget('abc', 'https://b.example');
+    expect(s.resolve('abc')).toBe('https://b.example');
+    expect(s.target('abc')).toBe('https://b.example');
+  });
+
+  it('retarget https:// ile başlayan adresi de http:// ile başlayan adresi de kabul eder', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.retarget('abc', 'http://b.example');
+    expect(s.target('abc')).toBe('http://b.example');
+    s.retarget('abc', 'https://c.example');
+    expect(s.target('abc')).toBe('https://c.example');
+  });
+
+  it('retarget bilinmeyen kodda NotFoundError fırlatır ve mevcut bir kodun adresini değiştirmez', () => {
+    const s = new AliasService();
+    expect(() => s.retarget('abc', 'https://b.example')).toThrow(NotFoundError);
+    s.shorten('https://a.example', 'abc');
+    expect(() => s.retarget('zzz', 'https://b.example')).toThrow(NotFoundError);
+    expect(s.target('abc')).toBe('https://a.example');
+    expect(s.hits('abc')).toBe(0);
+  });
+
+  it('retarget http:// veya https:// ile başlamayan adresle RangeError fırlatır ve adresi değiştirmez', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    expect(() => s.retarget('abc', 'ftp://b.example')).toThrow(RangeError);
+    expect(() => s.retarget('abc', 'b.example')).toThrow(RangeError);
+    expect(s.target('abc')).toBe('https://a.example');
+    expect(s.history('abc')).toEqual([]);
+  });
+
+  it('retarget sonrası kodun toplam tıklanma sayısı eski değerinden devam eder', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    expect(s.hits('abc')).toBe(2);
+    s.resolve('abc');
+    expect(s.hits('abc')).toBe(3);
+  });
+
+  it('history yönlendirilmemiş bir kod için boş dizi döner', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    expect(s.history('abc')).toEqual([]);
+  });
+
+  it('history bilinmeyen kodda NotFoundError fırlatır', () => {
+    const s = new AliasService();
+    expect(() => s.history('abc')).toThrow(NotFoundError);
+  });
+
+  it('history her eski adresi, en eskisi önce olacak şekilde, o adresteyken yapılan açılış sayısıyla listeler', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    s.resolve('abc');
+    s.retarget('abc', 'https://c.example');
+    expect(s.history('abc')).toEqual([
+      { url: 'https://a.example', hits: 2 },
+      { url: 'https://b.example', hits: 1 },
+    ]);
+  });
+
+  it('history güncel adresi içermez; güncel adresteki açılışlar listeye girmez', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    s.resolve('abc');
+    s.retarget('abc', 'https://c.example');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    expect(s.history('abc')).toEqual([
+      { url: 'https://a.example', hits: 2 },
+      { url: 'https://b.example', hits: 1 },
+    ]);
+  });
+
+  it('her adresin açılış sayısı ayrıdır; eski adreslerin sayıları ile güncel adresin açılışları toplam hits değerini verir', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    s.resolve('abc');
+    s.retarget('abc', 'https://c.example');
+    s.resolve('abc');
+    s.resolve('abc');
+    s.resolve('abc');
+    let sum = 0;
+    for (const e of s.history('abc')) {
+      sum += e.hits;
+    }
+    expect(s.hits('abc')).toBe(6);
+    expect(sum + 3).toBe(6);
+  });
+
+  it('yönlendirme sonrası yeni adresin açılış sayacı 0 ile başlar', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    expect(s.history('abc')).toEqual([{ url: 'https://a.example', hits: 1 }]);
+    s.resolve('abc');
+    s.retarget('abc', 'https://c.example');
+    expect(s.history('abc')).toEqual([
+      { url: 'https://a.example', hits: 1 },
+      { url: 'https://b.example', hits: 1 },
+    ]);
+  });
+
+  it('POST /links/<kod>/target 200 ve { code, url } döner ve adresi değiştirir', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    const res = handle(s, { method: 'POST', path: '/links/abc/target', body: { url: 'https://b.example' } });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ code: 'abc', url: 'https://b.example' });
+    expect(s.target('abc')).toBe('https://b.example');
+  });
+
+  it('POST /links/<kod>/target url eksikse veya metin değilse 400 döner ve gövde yalnız string error alanı içerir', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    const missing = handle(s, { method: 'POST', path: '/links/abc/target', body: {} });
+    expect(missing.status).toBe(400);
+    expect(Object.keys(missing.body)).toEqual(['error']);
+    expect(typeof missing.body.error).toBe('string');
+    const notString = handle(s, { method: 'POST', path: '/links/abc/target', body: { url: 5 } });
+    expect(notString.status).toBe(400);
+    expect(Object.keys(notString.body)).toEqual(['error']);
+    expect(typeof notString.body.error).toBe('string');
+  });
+
+  it('POST /links/<kod>/target bilinmeyen kodda 404 döner ve gövde yalnız string error alanı içerir', () => {
+    const s = new AliasService();
+    const res = handle(s, { method: 'POST', path: '/links/abc/target', body: { url: 'https://b.example' } });
+    expect(res.status).toBe(404);
+    expect(Object.keys(res.body)).toEqual(['error']);
+    expect(typeof res.body.error).toBe('string');
+  });
+
+  it('POST /links/<kod>/target geçersiz adresle 400 döner ve adres değişmez', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    const res = handle(s, { method: 'POST', path: '/links/abc/target', body: { url: 'ftp://b.example' } });
+    expect(res.status).toBe(400);
+    expect(typeof res.body.error).toBe('string');
+    expect(s.target('abc')).toBe('https://a.example');
+  });
+
+  it('GET /links/<kod>/history 200 ve { code, history } döner; liste servis history sırasıyla aynıdır', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    s.resolve('abc');
+    s.retarget('abc', 'https://c.example');
+    const res = handle(s, { method: 'GET', path: '/links/abc/history' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      code: 'abc',
+      history: [
+        { url: 'https://a.example', hits: 1 },
+        { url: 'https://b.example', hits: 1 },
+      ],
+    });
+  });
+
+  it('GET /links/<kod>/history bilinmeyen kodda 404 döner ve gövde yalnız string error alanı içerir', () => {
+    const s = new AliasService();
+    const res = handle(s, { method: 'GET', path: '/links/abc/history' });
+    expect(res.status).toBe(404);
+    expect(Object.keys(res.body)).toEqual(['error']);
+    expect(typeof res.body.error).toBe('string');
+  });
+
+  it('GET /links/<kod>/stats yönlendirmeden sonra yine yalnız { code, url, hits } döner', () => {
+    const s = new AliasService();
+    s.shorten('https://a.example', 'abc');
+    s.resolve('abc');
+    s.retarget('abc', 'https://b.example');
+    const res = handle(s, { method: 'GET', path: '/links/abc/stats' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ code: 'abc', url: 'https://b.example', hits: 1 });
+  });
+});
