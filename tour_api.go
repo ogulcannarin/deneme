@@ -18,12 +18,24 @@ func HandleTour(s *TourService, method, path string, body map[string]string) (in
 			return errBody(404, "not found")
 		}
 		return bookTourAPI(s, id, body["person"])
+	case method == "POST" && len(parts) == 3 && parts[0] == "tours" && parts[2] == "group-bookings":
+		id, ok := parseTourID(parts[1])
+		if !ok {
+			return errBody(404, "not found")
+		}
+		return bookGroupAPI(s, id, body)
 	case method == "DELETE" && len(parts) == 4 && parts[0] == "tours" && parts[2] == "bookings":
 		id, ok := parseTourID(parts[1])
 		if !ok {
 			return errBody(404, "not found")
 		}
 		return cancelTourAPI(s, id, parts[3])
+	case method == "DELETE" && len(parts) == 3 && parts[0] == "tours" && parts[2] == "group-bookings":
+		id, ok := parseTourID(parts[1])
+		if !ok {
+			return errBody(404, "not found")
+		}
+		return cancelGroupAPI(s, id, body)
 	case method == "GET" && len(parts) == 2 && parts[0] == "tours":
 		id, ok := parseTourID(parts[1])
 		if !ok {
@@ -86,6 +98,46 @@ func bookTourAPI(s *TourService, id int, person string) (int, map[string]any) {
 		return tourErrStatus(err)
 	}
 	return 201, map[string]any{"remaining": info.Remaining}
+}
+
+// bookGroupAPI handles POST /tours/<id>/group-bookings with body key "people"
+// (comma-separated names). Unknown tour is 404 (checked first), a missing
+// "people" key is 409, rule violations (capacity, duplicates, registered names) are 409.
+func bookGroupAPI(s *TourService, id int, body map[string]string) (int, map[string]any) {
+	if _, err := s.Info(id); err != nil {
+		return tourErrStatus(err)
+	}
+	raw, ok := body["people"]
+	if !ok {
+		return errBody(409, ErrTourRule.Error())
+	}
+	if err := s.BookGroup(id, strings.Split(raw, ",")); err != nil {
+		return tourErrStatus(err)
+	}
+	info, err := s.Info(id)
+	if err != nil {
+		return tourErrStatus(err)
+	}
+	return 201, map[string]any{"remaining": info.Remaining}
+}
+
+// cancelGroupAPI handles DELETE /tours/<id>/group-bookings with body key "people".
+func cancelGroupAPI(s *TourService, id int, body map[string]string) (int, map[string]any) {
+	if _, err := s.Info(id); err != nil {
+		return tourErrStatus(err)
+	}
+	raw, ok := body["people"]
+	if !ok {
+		return errBody(409, ErrTourRule.Error())
+	}
+	if err := s.CancelGroup(id, strings.Split(raw, ",")); err != nil {
+		return tourErrStatus(err)
+	}
+	info, err := s.Info(id)
+	if err != nil {
+		return tourErrStatus(err)
+	}
+	return 200, map[string]any{"remaining": info.Remaining}
 }
 
 func cancelTourAPI(s *TourService, id int, person string) (int, map[string]any) {
