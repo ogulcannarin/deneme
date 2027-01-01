@@ -1,11 +1,22 @@
-import { type KresData, timeToMinutes } from "./storage.ts";
-import { findChild, findParent } from "./children_parents.ts";
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
+import { type KresData, timeToMinutes, roundMoney, type ChildRecord, type ParentRecord } from "./storage.ts";
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function findChild(data: KresData, childId: number): ChildRecord {
+  const child = data.children.find((c) => c.id === childId);
+  if (child === undefined) {
+    throw new RangeError(`Çocuk bulunamadı: ${childId}`);
+  }
+  return child;
+}
+
+function findParent(data: KresData, parentId: number): ParentRecord {
+  const parent = data.parents.find((p) => p.id === parentId);
+  if (parent === undefined) {
+    throw new RangeError(`Veli bulunamadı: ${parentId}`);
+  }
+  return parent;
+}
 
 export class Billing {
   data: KresData;
@@ -19,7 +30,7 @@ export class Billing {
     if (!Number.isFinite(amount) || amount < 0) {
       throw new RangeError("Aylık ücret 0 veya daha büyük bir sayı olmalı.");
     }
-    child.monthlyFee = round2(amount);
+    child.monthlyFee = roundMoney(amount);
   }
 
   setLateFee(perMinute: number, closingTime: string): void {
@@ -42,7 +53,7 @@ export class Billing {
       if (child.billedMonths.includes(month)) {
         continue;
       }
-      child.balance = round2(child.balance + child.monthlyFee);
+      child.balance = roundMoney(child.balance + child.monthlyFee);
       child.billedMonths.push(month);
     }
   }
@@ -53,7 +64,7 @@ export class Billing {
     }
     const parent = findParent(this.data, parentId);
     const child = findChild(this.data, parent.childId);
-    child.balance = round2(child.balance - amount);
+    child.balance = roundMoney(child.balance - amount);
   }
 
   debt(parentId: number): number {
@@ -70,9 +81,9 @@ export class Billing {
     }
     const closingMinutes = timeToMinutes(this.data.closingTime);
     const minutesLate = Math.max(0, pickupMinutes - closingMinutes);
-    const fee = round2(minutesLate * this.data.latePerMinute);
+    const fee = roundMoney(minutesLate * this.data.latePerMinute);
     if (fee > 0) {
-      child.balance = round2(child.balance + fee);
+      child.balance = roundMoney(child.balance + fee);
     }
     return fee;
   }
